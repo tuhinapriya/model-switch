@@ -36,6 +36,10 @@
     .primary { width: 100%; margin-top: 14px; border: 0; border-radius: 10px; padding: 13px 16px; font: inherit; font-weight: 750; color: #111a0a; background: var(--green); }
     .primary:hover { filter: brightness(1.06); }
     .primary:disabled { cursor: wait; opacity: .55; }
+    .secondary { width: 100%; margin-top: 14px; border: 1px solid #405366; border-radius: 10px; padding: 13px 16px; font: inherit; font-weight: 650; color: var(--text); background: #182330; }
+    .secondary:hover { border-color: #8daf4e; }
+    .secondary:disabled { cursor: wait; opacity: .55; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .status { min-height: 23px; margin-top: 11px; color: var(--muted); font-size: 12px; }
     .result { margin-top: 20px; }
     .section-head { padding: 18px 22px 13px; border-bottom: 1px solid #22303c; }
@@ -84,7 +88,10 @@
       <div class="prompt-area">
         <label for="prompt">Prompt</label>
         <textarea id="prompt" placeholder="Enter a prompt to compare…"></textarea>
-        <button class="primary" id="startButton">Run comparison</button>
+        <div class="actions">
+          <button class="primary" id="startButton">Run comparison</button>
+          <button class="secondary" id="demoButton">Run demo · 8K context</button>
+        </div>
         <div class="status" id="status" aria-live="polite">Ready when you are.</div>
       </div>
     </section>
@@ -108,6 +115,7 @@
       ["stateless_escalation", "Stateless escalation"],
       ["projected_escalation", "Projected KV handoff"]
     ];
+    const demoPrompt = "An event log from a lease-protected storage service says: the highest committed fencing token is 205. Worker Cedar's delayed write carries token 203; Worker Maple's write carries token 206. Which write should the service accept and which must it reject? Answer in one sentence, applying fencing-token ordering.";
     let eventSource = null;
 
     function setStatus(message, error = false) {
@@ -185,21 +193,27 @@
       renderChart(result.strategies);
       renderOutputs(result.strategies);
       const smoke = result.mapping_metadata?.train_sequence_count < 300;
-      $("note").hidden = !smoke;
-      $("note").textContent = smoke ? "Projected KV handoff uses a smoke-only mapper; treat its answer and timing as diagnostic." : "";
+      const longContext = result.context_tokens >= 8192;
+      $("note").hidden = !smoke && !longContext;
+      $("note").textContent = [
+        longContext ? "This demo uses a synthetic 8K-token context to stress long-context handoff." : "",
+        smoke ? "The KV mapper is smoke-only, so treat its answer and timing as exploratory." : ""
+      ].filter(Boolean).join(" ");
       setStatus("Comparison complete.");
     }
 
-    async function startRun() {
-      const prompt = $("prompt").value.trim();
+    async function startRun(demo = false) {
+      const prompt = demo ? demoPrompt : $("prompt").value.trim();
       if (!prompt) {
         setStatus("Enter a prompt first.", true);
         $("prompt").focus();
         return;
       }
-      const button = $("startButton");
-      button.disabled = true;
-      button.textContent = "Running comparison…";
+      if (demo) $("prompt").value = prompt;
+      const buttons = [$("startButton"), $("demoButton")];
+      buttons.forEach((button) => { button.disabled = true; });
+      $("startButton").textContent = "Running comparison…";
+      $("demoButton").textContent = "Running demo…";
       $("chart").className = "empty";
       $("chart").textContent = "Running four comparisons on the Mac…";
       $("outputsDetails").hidden = true;
@@ -210,7 +224,7 @@
         const response = await fetch("/api/runs", {
           method: "POST",
           headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({prompt})
+          body: JSON.stringify({prompt, context_tokens: demo ? 8192 : 2048})
         });
         const body = await response.json();
         if (!response.ok) throw new Error(body.detail || "Could not start comparison");
@@ -223,8 +237,9 @@
           if (data.event === "branch_started") setStatus(`Running ${branches.find(([key]) => key === data.strategy)?.[1] || "comparison"}…`);
           if (data.event === "run_complete") {
             renderResult(data.result);
-            button.disabled = false;
-            button.textContent = "Run comparison";
+            buttons.forEach((button) => { button.disabled = false; });
+            $("startButton").textContent = "Run comparison";
+            $("demoButton").textContent = "Run demo · 8K context";
             eventSource.close();
             eventSource = null;
           }
@@ -232,8 +247,9 @@
             setStatus(data.message, true);
             $("chart").className = "empty";
             $("chart").textContent = "Comparison could not be completed.";
-            button.disabled = false;
-            button.textContent = "Run comparison";
+            buttons.forEach((button) => { button.disabled = false; });
+            $("startButton").textContent = "Run comparison";
+            $("demoButton").textContent = "Run demo · 8K context";
             eventSource.close();
             eventSource = null;
           }
@@ -242,20 +258,23 @@
           if (!eventSource) return;
           eventSource.close();
           eventSource = null;
-          if (button.disabled) {
+          if ($("startButton").disabled) {
             setStatus("Connection to the run was interrupted. Refresh and try again.", true);
-            button.disabled = false;
-            button.textContent = "Run comparison";
+            buttons.forEach((button) => { button.disabled = false; });
+            $("startButton").textContent = "Run comparison";
+            $("demoButton").textContent = "Run demo · 8K context";
           }
         };
       } catch (error) {
         setStatus(error.message, true);
-        button.disabled = false;
-        button.textContent = "Run comparison";
+        buttons.forEach((button) => { button.disabled = false; });
+        $("startButton").textContent = "Run comparison";
+        $("demoButton").textContent = "Run demo · 8K context";
       }
     }
 
-    $("startButton").addEventListener("click", startRun);
+    $("startButton").addEventListener("click", () => startRun());
+    $("demoButton").addEventListener("click", () => startRun(true));
     $("prompt").addEventListener("keydown", (event) => {
       if ((event.metaKey || event.ctrlKey) && event.key === "Enter") startRun();
     });
