@@ -32,12 +32,12 @@ Prompt ──┬── 1.7B writes full answer
 
 ## Current implementation
 
-- Runtime: Apple Silicon with MLX.
+- Runtime used for the validated prototype: MLX. The reported results below are from this implementation; do not attribute them to a Jetson run.
 - Models: pinned 4-bit Qwen3 1.7B and 8B artifacts. Model revisions are recorded in [`src/mlx_runtime.py`](src/mlx_runtime.py).
 - Cache: BF16. The cache is not 4-bit just because the model weights are 4-bit.
 - Handoff: full-head K/V ridge maps, `k=4`, BF16 mapper weights, and a 32-token suffix repair by default.
 - Trigger: fixed source prefix (32 generated tokens by default). There is no confidence-based or adaptive model switch yet.
-- NVIDIA/CUDA: not implemented. The optional CUDA dependencies do not mean the dashboard can run on an NVIDIA system.
+- **Jetson target:** NVIDIA Jetson is the intended edge deployment target. A CUDA/Jetson runtime adapter and Jetson validation are still future work; no Jetson measurements are available.
 
 ## Validation so far
 
@@ -49,7 +49,7 @@ The held-out next-token check is a useful projection diagnostic. It does not est
 
 ## Setup
 
-Use an Apple Silicon Mac and Python 3.11–3.13. The model files are downloaded from Hugging Face on first use. Calibration downloads a FineWeb-Edu sample and takes substantial time. Generated datasets, mapper files, reports, and run history are stored locally under `artifacts/`, which is excluded from Git.
+The runnable prototype uses MLX and Python 3.11–3.13. These commands set up that implementation; they do not set up a Jetson deployment. Model files are downloaded from Hugging Face on first use. Calibration downloads a FineWeb-Edu sample and takes substantial time. Generated datasets, mapper files, reports, and run history are stored locally under `artifacts/`, which is excluded from Git.
 
 ```bash
 git clone https://github.com/tuhinapriya/model-switch.git
