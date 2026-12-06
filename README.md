@@ -1,4 +1,6 @@
-# KV Handoff Lab
+# Dynamic Inference Compute — Mid-Generation Model Switching
+
+**Demo:** KV Handoff Lab
 
 **Project question:** Can a small language model start an answer and pass its internal attention state to a larger model, so the larger model can continue with less delay while preserving answer quality?
 
