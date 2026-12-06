@@ -1,0 +1,19 @@
+{
+  "notice": "SMOKE EXAMPLE ONLY. Replace with a larger independent domain corpus before fitting demo mappings or claiming quality.",
+  "train": [
+    "A lease coordinator issues a strictly increasing generation each time ownership changes. Storage checks the generation inside the same transaction as the write.",
+    "2025-03-01T10:04:12Z worker=alpha lease=expired generation=17 action=paused",
+    "A retry queue may deliver the same job more than once. The handler uses a stable idempotency key, while the resource separately rejects writes with stale fencing generations.",
+    "def accept_write(stored_generation, incoming_generation):\n    return incoming_generation > stored_generation",
+    "The renewal request timed out. The worker cannot assume the lease remains valid; after reacquiring ownership it must use the new generation.",
+    "database transaction: read current_generation; compare incoming_generation; update record and generation atomically; otherwise reject",
+    "When a process pauses beyond its lease and later resumes, a lock alone cannot stop it from sending a delayed request. The downstream service must validate ownership epochs.",
+    "log level=warning component=storage msg='stale generation rejected' received=41 accepted=42 request=6f3a"
+  ],
+  "validation": [
+    "A monotonically increasing epoch is attached to each owner. The write path uses a conditional update so two racing holders cannot both commit under obsolete ownership.",
+    "trace: scheduler assigned generation 201 to node cedar; node birch later received 202; delayed write from cedar arrived after the handoff",
+    "An idempotency key detects duplicate operations with the same request identity. It does not establish which lease holder currently owns the resource.",
+    "SELECT stored_generation FROM resource WHERE id = ? FOR UPDATE; accept only if supplied_generation is greater; commit data and generation together"
+  ]
+}

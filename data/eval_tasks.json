@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "tasks": [
+    {
+      "id": "easy_arithmetic",
+      "category": "easy",
+      "prompt": "What is 6 multiplied by 7? Reply with the number.",
+      "exact_answer": "42",
+      "required_groups": [["42"]],
+      "forbidden_phrases": []
+    },
+    {
+      "id": "fencing_rejects_stale_writer",
+      "category": "concurrency",
+      "prompt": "A storage service has accepted fencing token 42. Worker A's lease expired and it resumes with token 41; worker B owns token 42. Should the service accept A's write? Explain the safe rule in one sentence.",
+      "required_groups": [["no", "reject", "refuse"], ["41"]],
+      "forbidden_phrases": ["accept worker a"]
+    },
+    {
+      "id": "monotonic_generation",
+      "category": "concurrency",
+      "prompt": "A lease can expire while its old holder is paused. What mechanism prevents the old holder from overwriting data after a new holder takes over? Give the mechanism and the write rule.",
+      "required_groups": [["fencing token", "fencing tokens"], ["monoton", "increas", "higher", "greater"]],
+      "forbidden_phrases": []
+    },
+    {
+      "id": "atomic_compare_and_write",
+      "category": "concurrency",
+      "prompt": "The database stores the largest accepted fencing token. Describe how a write carrying token 108 should be committed when the stored token is 107, so concurrent writers cannot bypass the check.",
+      "required_groups": [["108"], ["atomic", "transaction", "compare-and-swap", "conditional"]],
+      "forbidden_phrases": []
+    },
+    {
+      "id": "idempotency_is_not_ownership",
+      "category": "concurrency",
+      "prompt": "A service already deduplicates repeated requests with idempotency keys. A paused stale worker can still resume after its lease expires and overwrite newer state. Is request deduplication alone sufficient? Name the additional protection.",
+      "required_groups": [["no", "not sufficient", "not enough"], ["fencing token", "fencing tokens"]],
+      "forbidden_phrases": []
+    },
+    {
+      "id": "identify_safe_writer",
+      "category": "concurrency",
+      "prompt": "The resource's highest committed fencing token is 205. Two delayed writes arrive with tokens 203 and 206. Which write may be accepted, and what happens to the other?",
+      "required_groups": [["206"], ["203"], ["reject", "refuse", "discard"]],
+      "forbidden_phrases": []
+    }
+  ]
+}
