@@ -328,7 +328,7 @@ async def start_run(request: RunRequest):
     run_id = uuid4().hex
     session = RunSession(run_id, loop)
     state.sessions[run_id] = session
-    session.emit({"event": "queued", "message": "Run queued on the Mac GPU."})
+    session.emit({"event": "queued", "message": "Run queued for the GPU."})
     asyncio.create_task(_run_worker(session, request, prompt, task))
     return {"run_id": run_id}
 

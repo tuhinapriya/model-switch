@@ -90,7 +90,7 @@
     <header>
       <div>
         <h1>KV Handoff Lab</h1>
-        <div class="subtitle">Compare four ways to answer the same prompt on your Mac.</div>
+        <div class="subtitle">Compare four ways to answer the same prompt.</div>
       </div>
       <div class="model" id="modelLabel">Qwen3 1.7B → 8B · 4-bit · MLX</div>
     </header>
@@ -269,7 +269,7 @@
       $("startButton").textContent = "Running comparison…";
       $("demoButton").textContent = "Running demo…";
       $("chart").className = "empty";
-      $("chart").textContent = "Running four comparisons on the Mac…";
+      $("chart").textContent = "Running four comparisons…";
       $("outputsDetails").hidden = true;
       $("handoffFlow").hidden = true;
       $("mapperWarning").hidden = true;
@@ -286,7 +286,7 @@
         eventSource = new EventSource(`/api/runs/${body.run_id}/events`);
         eventSource.onmessage = (message) => {
           const data = JSON.parse(message.data);
-          if (data.event === "queued") setStatus("Queued on the Mac GPU…");
+          if (data.event === "queued") setStatus("Queued for the GPU…");
           if (data.event === "backend_loading") setStatus("Loading models for the first run…");
           if (data.event === "backend_ready") setStatus("Running the four comparisons…");
           if (data.event === "branch_started") setStatus(`Running ${branches.find(([key]) => key === data.strategy)?.[1] || "comparison"}…`);
