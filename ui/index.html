@@ -65,8 +65,9 @@
     .handoff-flow { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 16px 22px 0; padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: #0c141d; }
     .flow-step { padding: 8px 12px; border-radius: 8px; background: #14221c; color: var(--green); font-size: 12px; font-weight: 700; text-align: center; }
     .flow-step.target { background: #10202c; color: var(--blue); }
+    .flow-step small { display: block; margin-bottom: 2px; color: #8293a2; font-size: 8px; letter-spacing: .09em; }
     .flow-arrow { color: #718394; font-size: 18px; }
-    .mapper-warning { margin: 12px 22px 0; color: #d4bd98; font-size: 11px; text-align: center; }
+    .mapper-warning { width: fit-content; margin: 12px auto 0; padding: 5px 9px; border: 1px solid #765d38; border-radius: 999px; background: #211b13; color: #f0bd73; font-size: 10px; }
     .raw-output { margin: 0 12px 12px; border-top: 1px solid #243240; padding-top: 8px; }
     .raw-output summary { padding: 4px 0; color: #d4bd98; font-size: 10px; }
     .empty { padding: 26px 22px; color: #8394a4; text-align: center; font-size: 13px; }
@@ -109,13 +110,13 @@
     <section class="panel result" aria-live="polite">
       <div class="section-head"><h2>Comparison</h2></div>
       <div class="handoff-flow" id="handoffFlow" hidden>
-        <div class="flow-step">1.7B source</div>
+        <div class="flow-step"><small>SMALL</small>1.7B</div>
         <div class="flow-arrow" aria-hidden="true">→</div>
         <div class="flow-step" id="handoffCount">29 tokens</div>
         <div class="flow-arrow" aria-hidden="true">→</div>
-        <div class="flow-step target">8B continues</div>
+        <div class="flow-step target"><small>LARGE</small>8B</div>
       </div>
-      <div class="mapper-warning" id="mapperWarning" hidden>Projected output is unreliable: KV mapper not calibrated.</div>
+      <div class="mapper-warning" id="mapperWarning" title="Projected continuation may be corrupted until the KV mapper is calibrated." hidden>⚠ KV map unvalidated</div>
       <div id="chart" class="empty">Your four-way timing comparison will appear here.</div>
       <details id="outputsDetails" hidden>
         <summary>Show the four answers</summary>
@@ -127,10 +128,10 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const branches = [
-      ["small_only", "Small model · 1.7B"],
-      ["large_only", "Large model · 8B"],
-      ["stateless_escalation", "Stateless escalation"],
-      ["projected_escalation", "Projected KV handoff"]
+      ["small_only", "Small · 1.7B"],
+      ["large_only", "Large · 8B"],
+      ["stateless_escalation", "Stateless"],
+      ["projected_escalation", "KV handoff"]
     ];
     const demoPrompt = "Using this lease incident, write a short analysis in four numbered bullets: identify which write may commit; identify the stale write; state the atomic fencing-token check storage must enforce; explain why an idempotency key alone is not enough. The highest committed token is 205. Cedar's lease expired at token 203 and its delayed write arrives now. Maple acquired a new lease and sends token 206. The database stores the greatest committed fencing token. Apply monotonic fencing, and commit the data and token in one atomic conditional update.";
     let eventSource = null;
@@ -144,12 +145,18 @@
       return String(value || "").replace(/<\|[^>]+\|>/g, "").trim();
     }
 
-    function renderChart(strategies) {
+    function renderChart(strategies, mapperUnvalidated) {
       const values = branches.map(([key]) => Number(strategies[key]?.median_end_to_end_seconds || 0));
       const max = Math.max(...values, 0.001);
       const chart = $("chart");
       chart.className = "chart";
-      chart.innerHTML = '<div class="chart-caption">Total time to answer · seconds · shorter is faster</div>';
+      chart.innerHTML = '<div class="chart-caption">Total time · seconds</div>';
+      const colors = {
+        small_only: "#75e0ae",
+        large_only: "#72c7ff",
+        stateless_escalation: "#b39bff",
+        projected_escalation: "#c1f36b"
+      };
       branches.forEach(([key, label], index) => {
         const row = document.createElement("div");
         row.className = "bar-row";
@@ -159,7 +166,8 @@
         const track = document.createElement("div");
         track.className = "bar-track";
         const bar = document.createElement("div");
-        bar.className = `bar${key === "projected_escalation" ? " projected" : ""}`;
+        bar.className = "bar";
+        bar.style.background = key === "projected_escalation" && mapperUnvalidated ? "#ff8a8a" : colors[key];
         bar.style.width = `${Math.max(values[index] > 0 ? 1 : 0, values[index] / max * 100)}%`;
         track.append(bar);
         const value = document.createElement("div");
@@ -207,7 +215,8 @@
         if (key === "projected_escalation" && mapperUnvalidated && target) {
           const warning = document.createElement("span");
           warning.className = "output-part-label";
-          warning.textContent = "8B continuation is corrupted by the uncalibrated KV projection.";
+          warning.textContent = "Projection unreliable";
+          warning.title = "The KV mapper is uncalibrated; this continuation is corrupted.";
           body.append(warning);
           const raw = document.createElement("details");
           raw.className = "raw-output";
@@ -223,7 +232,8 @@
         } else if (escalates && targetEnded) {
           const ended = document.createElement("span");
           ended.className = "output-part-label";
-          ended.textContent = "8B ran and ended the turn (EOS); no extra text.";
+          ended.textContent = "8B → EOS";
+          ended.title = "The larger model ran and ended the answer without adding more text.";
           body.append(ended);
         }
         if (!source && !target && !targetEnded) body.textContent = cleanModelText(run.answer) || "(empty answer)";
@@ -235,15 +245,15 @@
     }
 
     function renderResult(result) {
-      renderChart(result.strategies);
       const smoke = result.mapping_metadata?.train_sequence_count < 300;
+      renderChart(result.strategies, smoke);
       const projectedRun = result.strategies.projected_escalation?.runs?.[0];
       const prefixTokens = projectedRun?.source_output_prefix_tokens ?? result.source_prefix_tokens_requested;
       renderOutputs(result.strategies, smoke);
       $("handoffCount").textContent = `after ${prefixTokens} tokens`;
       $("handoffFlow").hidden = false;
       $("mapperWarning").hidden = !smoke;
-      setStatus(`Comparison complete · fixed switch after ${prefixTokens} small-model tokens.`);
+      setStatus("Comparison complete.");
     }
 
     async function startRun(demo = false) {
