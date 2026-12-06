@@ -41,6 +41,26 @@
     .secondary:disabled { cursor: wait; opacity: .55; }
     .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .status { min-height: 23px; margin-top: 11px; color: var(--muted); font-size: 12px; }
+    .progress-panel { margin-top: 16px; padding: 18px 20px; }
+    .progress-summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 14px; }
+    .progress-kicker { color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+    .progress-current { margin-top: 4px; font-size: 18px; font-weight: 750; line-height: 1.35; }
+    .progress-detail { margin-top: 5px; color: #b2c0cd; font-size: 13px; }
+    .progress-counter { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; color: #c8d4df; background: #0c141d; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .progress-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .progress-step { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 9px; align-items: center; min-height: 62px; padding: 10px; border: 1px solid #293847; border-radius: 10px; background: #0c141d; opacity: .72; }
+    .progress-step.active { border-color: var(--green); background: #152018; opacity: 1; box-shadow: 0 0 0 1px #c1f36b20; }
+    .progress-step.done { border-color: #395746; opacity: .9; }
+    .progress-step.error { border-color: #9c5454; opacity: 1; }
+    .progress-number { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; color: #b8c6d3; background: #1b2936; font-size: 11px; font-weight: 750; }
+    .progress-step.active .progress-number { color: #10170a; background: var(--green); }
+    .progress-step.done .progress-number { color: #07130d; background: #75e0ae; }
+    .progress-step.error .progress-number { color: white; background: #c65c5c; }
+    .progress-name { color: #e4edf4; font-size: 12px; font-weight: 750; line-height: 1.3; }
+    .progress-description { margin-top: 3px; color: #9aabba; font-size: 10px; line-height: 1.35; }
+    .progress-state { color: #8495a5; font-size: 9px; font-weight: 700; white-space: nowrap; }
+    .progress-step.active .progress-state { color: var(--green); }
+    .progress-step.done .progress-state { color: #75e0ae; }
     .result { margin-top: 20px; }
     .section-head { padding: 18px 22px 13px; border-bottom: 1px solid #22303c; }
     h2 { margin: 0; font-size: 14px; letter-spacing: .03em; text-transform: uppercase; color: #b8c6d3; }
@@ -78,6 +98,9 @@
       .bar-row { grid-template-columns: 130px minmax(30px, 1fr) 68px; gap: 8px; }
       .outputs { grid-template-columns: 1fr; }
       .prompt-area, .chart { padding-left: 15px; padding-right: 15px; }
+      .progress-panel { padding: 15px; }
+      .progress-grid { grid-template-columns: 1fr; }
+      .progress-current { font-size: 16px; }
       .section-head, summary { padding-left: 15px; padding-right: 15px; }
       .outputs { padding-left: 15px; padding-right: 15px; }
       .handoff-flow { margin-left: 15px; margin-right: 15px; gap: 7px; padding: 9px 5px; }
@@ -107,6 +130,39 @@
       </div>
     </section>
 
+    <section class="panel progress-panel" id="runProgress" aria-live="polite" hidden>
+      <div class="progress-summary">
+        <div>
+          <div class="progress-kicker">What's happening</div>
+          <div class="progress-current" id="progressCurrent">Preparing the comparison…</div>
+          <div class="progress-detail" id="progressDetail">The four approaches run one at a time.</div>
+        </div>
+        <div class="progress-counter" id="progressCounter">Preparing</div>
+      </div>
+      <div class="progress-grid">
+        <div class="progress-step" data-progress-step="small_only">
+          <span class="progress-number">1</span>
+          <div><div class="progress-name">Small model · 1.7B</div><div class="progress-description">Reads the prompt and writes the full answer.</div></div>
+          <span class="progress-state">Waiting</span>
+        </div>
+        <div class="progress-step" data-progress-step="large_only">
+          <span class="progress-number">2</span>
+          <div><div class="progress-name">Large model · 8B</div><div class="progress-description">Reads the prompt and writes the full answer.</div></div>
+          <span class="progress-state">Waiting</span>
+        </div>
+        <div class="progress-step" data-progress-step="stateless_escalation">
+          <span class="progress-number">3</span>
+          <div><div class="progress-name">Small → large · full reread</div><div class="progress-description">Small starts; large rereads the prompt before continuing.</div></div>
+          <span class="progress-state">Waiting</span>
+        </div>
+        <div class="progress-step" data-progress-step="projected_escalation">
+          <span class="progress-number">4</span>
+          <div><div class="progress-name">Small → large · cache transfer</div><div class="progress-description">Small starts; large continues from the transferred KV cache.</div></div>
+          <span class="progress-state">Waiting</span>
+        </div>
+      </div>
+    </section>
+
     <section class="panel result" aria-live="polite">
       <div class="section-head"><h2>Comparison</h2></div>
       <div class="handoff-flow" id="handoffFlow" hidden>
@@ -128,10 +184,16 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const branches = [
-      ["small_only", "Small · 1.7B"],
-      ["large_only", "Large · 8B"],
-      ["stateless_escalation", "Stateless"],
-      ["projected_escalation", "KV handoff"]
+      ["small_only", "Small model · 1.7B"],
+      ["large_only", "Large model · 8B"],
+      ["stateless_escalation", "Small → large · full reread"],
+      ["projected_escalation", "Small → large · cache transfer"]
+    ];
+    const progressSteps = [
+      {key: "small_only", title: "Small model · 1.7B", detail: "The small model is reading the prompt and writing the answer."},
+      {key: "large_only", title: "Large model · 8B", detail: "The large model is reading the full prompt and writing the answer."},
+      {key: "stateless_escalation", title: "Small → large · full reread", detail: "The small model drafts first; the large model rereads the full prompt before continuing."},
+      {key: "projected_escalation", title: "Small → large · cache transfer", detail: "The small model drafts first; its KV cache is transferred so the large model can continue."}
     ];
     const demoPrompt = "Using this lease incident, write a short analysis in four numbered bullets: identify which write may commit; identify the stale write; state the atomic fencing-token check storage must enforce; explain why an idempotency key alone is not enough. The highest committed token is 205. Cedar's lease expired at token 203 and its delayed write arrives now. Maple acquired a new lease and sends token 206. The database stores the greatest committed fencing token. Apply monotonic fencing, and commit the data and token in one atomic conditional update.";
     let eventSource = null;
@@ -139,6 +201,42 @@
     function setStatus(message, error = false) {
       $("status").textContent = message;
       $("status").classList.toggle("error", error);
+    }
+
+    function resetProgress() {
+      $("runProgress").hidden = false;
+      $("progressCurrent").textContent = "Preparing the comparison…";
+      $("progressDetail").textContent = "The four approaches run one at a time.";
+      $("progressCounter").textContent = "Preparing";
+      document.querySelectorAll("[data-progress-step]").forEach((card) => {
+        card.className = "progress-step";
+        card.querySelector(".progress-state").textContent = "Waiting";
+      });
+    }
+
+    function setProgress(strategy, state, detail = "") {
+      const info = progressSteps.find((step) => step.key === strategy);
+      if (!info) return;
+      const card = document.querySelector(`[data-progress-step="${strategy}"]`);
+      const stateLabel = card.querySelector(".progress-state");
+      card.className = `progress-step ${state}`;
+      stateLabel.textContent = state === "active" ? "Running" : state === "done" ? "Done" : "Stopped";
+      if (state === "active") {
+        const index = progressSteps.findIndex((step) => step.key === strategy);
+        $("progressCurrent").textContent = info.title;
+        $("progressDetail").textContent = detail || info.detail;
+        $("progressCounter").textContent = `Step ${index + 1} of ${progressSteps.length}`;
+      }
+    }
+
+    function finishProgress() {
+      document.querySelectorAll("[data-progress-step]").forEach((card) => {
+        card.className = "progress-step done";
+        card.querySelector(".progress-state").textContent = "Done";
+      });
+      $("progressCurrent").textContent = "All four comparisons are complete.";
+      $("progressDetail").textContent = "Open the answers below to compare what each approach produced.";
+      $("progressCounter").textContent = "4 of 4 done";
     }
 
     function cleanModelText(value) {
@@ -266,6 +364,7 @@
       if (demo) $("prompt").value = prompt;
       const buttons = [$("startButton"), $("demoButton")];
       buttons.forEach((button) => { button.disabled = true; });
+      resetProgress();
       $("startButton").textContent = "Running comparison…";
       $("demoButton").textContent = "Running demo…";
       $("chart").className = "empty";
@@ -273,7 +372,7 @@
       $("outputsDetails").hidden = true;
       $("handoffFlow").hidden = true;
       $("mapperWarning").hidden = true;
-      setStatus("Starting…");
+      setStatus("Preparing comparison…");
       if (eventSource) eventSource.close();
       try {
         const response = await fetch("/api/runs", {
@@ -286,12 +385,46 @@
         eventSource = new EventSource(`/api/runs/${body.run_id}/events`);
         eventSource.onmessage = (message) => {
           const data = JSON.parse(message.data);
-          if (data.event === "queued") setStatus("Queued for the GPU…");
-          if (data.event === "backend_loading") setStatus("Loading models for the first run…");
-          if (data.event === "backend_ready") setStatus("Running the four comparisons…");
-          if (data.event === "branch_started") setStatus(`Running ${branches.find(([key]) => key === data.strategy)?.[1] || "comparison"}…`);
+          if (data.event === "queued") {
+            $("progressCurrent").textContent = "Waiting to start";
+            $("progressDetail").textContent = "Your comparison is queued for the GPU.";
+            setStatus("Waiting to start…");
+          }
+          if (data.event === "backend_loading") {
+            $("progressCurrent").textContent = "Loading models";
+            $("progressDetail").textContent = "Preparing the small and large models for the comparison.";
+            setStatus("Loading models…");
+          }
+          if (data.event === "backend_ready") {
+            $("progressCurrent").textContent = "Models ready";
+            $("progressDetail").textContent = "Starting the four comparisons one at a time.";
+            $("progressCounter").textContent = "Ready";
+            setStatus("Models ready.");
+          }
+          if (data.event === "branch_started") {
+            setProgress(data.strategy, "active");
+            setStatus("Comparison in progress…");
+          }
+          if (data.event === "handoff_ready") {
+            const prefix = data.source_prefix_tokens || 0;
+            const descriptions = {
+              small_only: `The small model has drafted ${prefix} tokens and is finishing its answer.`,
+              large_only: "The full prompt is processed. The large model is generating its answer.",
+              stateless_escalation: `The small model drafted ${prefix} tokens. The large model reread the full prompt and is continuing.`,
+              projected_escalation: `Small model drafted ${prefix} tokens. KV cache transferred; the large model is continuing from that state.`
+            };
+            setProgress(data.strategy, "active", descriptions[data.strategy]);
+          }
+          if (data.event === "branch_complete") {
+            const info = progressSteps.find((step) => step.key === data.strategy);
+            setProgress(data.strategy, "done");
+            $("progressCurrent").textContent = `${info?.title || "Comparison"} complete`;
+            $("progressDetail").textContent = "Moving to the next approach.";
+            $("progressCounter").textContent = "In progress";
+          }
           if (data.event === "run_complete") {
             renderResult(data.result);
+            finishProgress();
             buttons.forEach((button) => { button.disabled = false; });
             $("startButton").textContent = "Run comparison";
             $("demoButton").textContent = "Run demo · 8K context";
@@ -299,6 +432,14 @@
             eventSource = null;
           }
           if (data.event === "run_error") {
+            $("progressCurrent").textContent = "Comparison stopped";
+            $("progressDetail").textContent = data.message;
+            $("progressCounter").textContent = "Stopped";
+            const active = document.querySelector(".progress-step.active");
+            if (active) {
+              active.className = "progress-step error";
+              active.querySelector(".progress-state").textContent = "Stopped";
+            }
             setStatus(data.message, true);
             $("chart").className = "empty";
             $("chart").textContent = "Comparison could not be completed.";
