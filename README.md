@@ -1,28 +1,53 @@
 # KV Handoff Lab
 
-KV Handoff Lab is a local demo for comparing four ways to answer the same prompt with a smaller and a larger language model. It measures the time to the first answer token, total run time, and task scores, and shows each strategy's output.
+**Project question:** Can a small language model start an answer and pass its internal attention state to a larger model, so the larger model can continue with less delay while preserving answer quality?
 
-## The four comparisons
+This project measures that handoff against three alternatives. It includes a local dashboard for running the same prompt through all four approaches and comparing their outputs, answer scores, and timings.
 
-1. **Small model** — the 1.7B model reads the prompt and generates the answer.
-2. **Large model** — the 8B model reads the prompt and generates the answer.
-3. **Small → large, full reread** — the small model drafts an opening; the large model reads the full context again and continues.
-4. **Small → large, cache transfer** — the small model drafts an opening; its projected KV cache is transferred so the large model can continue. A short suffix is recomputed by the large model to repair the handoff.
+## The four approaches
 
-The dashboard provides a prompt box, a **Run comparison** button, and an 8K-context demo. During a run, **Progress** shows which model is active and what it is doing. The four strategies run sequentially.
+| Approach | What happens |
+|---|---|
+| **Small model** | Qwen3 1.7B reads the prompt and writes the full answer. |
+| **Large model** | Qwen3 8B reads the prompt and writes the full answer. |
+| **Small → large, full reread** | The 1.7B model drafts the opening. The 8B model then reads the full prompt and draft before continuing. |
+| **Small → large, cache transfer** | The 1.7B model drafts the opening. Its KV cache is projected into the 8B model's format; the 8B model recomputes a short ending of that prefix, then continues. |
 
-## Current implementation and results
+The dashboard runs these approaches one at a time. During a run, **Progress** identifies the active model and explains what it is doing. The results show each answer and a timing chart.
 
-- The current runtime uses Apple Silicon with MLX and the pinned 4-bit Qwen3 1.7B and 8B model artifacts. The model revisions and runtime configuration are in `src/mlx_runtime.py`.
-- Calibration produces BF16 KV projection maps. The model weights are 4-bit; the KV cache itself is BF16.
-- A 500-sequence, 1,024-token FineWeb-Edu calibration passed the held-out next-token gate on 64 sequences: projected/native agreement was **79.7%**, compared with **64.1%** for the small-model baseline; mean logit cosine was **0.954**.
-- A live 2K easy-arithmetic run returned `42` for all four strategies. The harder concurrency prompt has not yet passed its task rubric, and an 8K task-quality evaluation is still outstanding. The next-token calibration result should not be read as proof of general task accuracy.
-- The RoPE helper matches MLX Qwen3's split-half rotation. See `MAC_BUILD_STATUS.md` for calibration details, measured runs, and remaining limitations.
-- The dashboard and inference path are currently MLX-based. The optional CUDA dependencies do not constitute an implemented NVIDIA runtime or a CUDA performance result.
+## What is a KV cache?
+
+While generating text, a transformer stores per-layer **keys** and **values** for tokens it has already processed. This stored attention state is called the KV cache. Reusing it can avoid making a larger model process the entire prompt again.
+
+The 1.7B and 8B models have different internal representations, so their caches cannot be copied directly. This project learns ridge-regression maps from paired model activations, converts the small model's cache to the large model's format, and recomputes a recent token suffix with the large model to repair part of the transfer. The model weights remain unchanged.
+
+```text
+Prompt ──┬── 1.7B writes full answer
+         ├── 8B writes full answer
+         ├── 1.7B drafts ── 8B rereads prompt and draft ── continues
+         └── 1.7B drafts ── project KV cache ── 8B repairs suffix ── continues
+```
+
+## Current implementation
+
+- Runtime: Apple Silicon with MLX.
+- Models: pinned 4-bit Qwen3 1.7B and 8B artifacts. Model revisions are recorded in [`src/mlx_runtime.py`](src/mlx_runtime.py).
+- Cache: BF16. The cache is not 4-bit just because the model weights are 4-bit.
+- Handoff: full-head K/V ridge maps, `k=4`, BF16 mapper weights, and a 32-token suffix repair by default.
+- Trigger: fixed source prefix (32 generated tokens by default). There is no confidence-based or adaptive model switch yet.
+- NVIDIA/CUDA: not implemented. The optional CUDA dependencies do not mean the dashboard can run on an NVIDIA system.
+
+## Validation so far
+
+- **Held-out cache-transfer check:** trained on 500 FineWeb-Edu sequences of 1,024 tokens and checked on 64 separate sequences. Projected-to-native 8B next-token agreement was **79.7% (51/64)**; the 1.7B-to-native 8B baseline was **64.1% (41/64)**. Mean logit cosine was **0.954**.
+- **Easy task:** in one 2K-context dashboard run, all four approaches answered `42` correctly. Projected handoff reached the first target token 5.49× sooner than full reread in that single run; this is an example measurement, not a repeated benchmark.
+- **Known gaps:** a live concurrency task did not pass its answer rubric. Task quality at 8K context and repeated, warmed timing comparisons are not yet established. An 8K cache-length smoke check is not an 8K semantic-quality result.
+
+The held-out next-token check is a useful projection diagnostic. It does not establish that the handoff will preserve quality on every task. See [`MAC_BUILD_STATUS.md`](MAC_BUILD_STATUS.md) for the run details and remaining work.
 
 ## Setup
 
-Use an Apple Silicon Mac with Python 3.11–3.13. Model files are downloaded from Hugging Face on first use. The calibration corpus and mapper are generated locally and are not stored in Git; allow time and disk space for those downloads and calibration.
+Use an Apple Silicon Mac and Python 3.11–3.13. The model files are downloaded from Hugging Face on first use. Calibration downloads a FineWeb-Edu sample and takes substantial time. Generated datasets, mapper files, reports, and run history are stored locally under `artifacts/`, which is excluded from Git.
 
 ```bash
 git clone https://github.com/tuhinapriya/model-switch.git
@@ -33,9 +58,9 @@ python -m pip install --upgrade pip
 python -m pip install -e '.[mac,mac-calibration]'
 ```
 
-## Prepare the mapper
+## Calibrate the cache mapper
 
-The dashboard requires the calibrated mapper and its validation report. From the repository root, generate them with:
+The dashboard needs a validated mapper and its report. Generate both from the repository root:
 
 ```bash
 python src/mac_prepare_calibration_corpus.py
@@ -47,31 +72,31 @@ python src/mac_calibrate.py \
   --l2-reg 0.01
 ```
 
-This is a substantial offline calibration, not a quick dashboard startup. The script prints layer and sequence progress. It writes generated files under `artifacts/`, which is ignored by Git. The dashboard checks the mapper's model revisions and validation gate before using it.
+The calibration command prints layer and sequence progress. The dashboard checks the model revisions and validation gate before it uses the mapper.
 
-## Run the dashboard
+## Start the dashboard
 
-From the repository root, after mapper preparation:
+After calibration, run:
 
 ```bash
-uvicorn mac_dashboard:app --app-dir src --host 127.0.0.1 --port 8000
+python -m uvicorn mac_dashboard:app --app-dir src --host 127.0.0.1 --port 8000
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Stop the server with `Ctrl+C`.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The server listens on localhost; stop it with `Ctrl+C`.
 
-The normal comparison uses a 2K context. **Run demo** uses a fixed concurrency prompt and an 8K context. The server listens on localhost only.
+- **Run comparison** uses a 2K-token context.
+- **Run demo** uses a fixed concurrency prompt and an 8K-token context.
 
-## Repository guide
+## Code map
 
-- `ui/index.html` — dashboard UI and live progress display.
-- `src/mac_dashboard.py` — local FastAPI server and comparison API.
-- `src/mlx_engine.py` — token ledger, decoding, and handoff strategies.
-- `src/mlx_projection.py` — RoPE-aware KV projection.
-- `src/mac_prepare_calibration_corpus.py`, `src/mac_calibrate.py` — corpus preparation and mapper calibration.
-- `src/mac_evaluate.py`, `data/eval_tasks.json` — task evaluation and grading.
-- `impl_plan.md` — Mac-first implementation and future portability plan.
-- `MAC_BUILD_STATUS.md` — detailed build and validation record.
-
-## Research status
-
-This is an experimental prototype. Results depend on model revisions, quantization, runtime, prompts, and context length. The current Mac measurements do not predict NVIDIA performance. See `AGENT_SPEC.md` for the original experiment specification.
+| File | Purpose |
+|---|---|
+| [`ui/index.html`](ui/index.html) | Dashboard and live progress display |
+| [`src/mac_dashboard.py`](src/mac_dashboard.py) | Local web server and comparison API |
+| [`src/mlx_engine.py`](src/mlx_engine.py) | Token ledger, decoding, and handoff strategies |
+| [`src/mlx_projection.py`](src/mlx_projection.py) | RoPE-aware KV projection |
+| [`src/mac_prepare_calibration_corpus.py`](src/mac_prepare_calibration_corpus.py) | Calibration corpus preparation |
+| [`src/mac_calibrate.py`](src/mac_calibrate.py) | Mapper fitting and validation |
+| [`src/mac_evaluate.py`](src/mac_evaluate.py), [`data/eval_tasks.json`](data/eval_tasks.json) | Task evaluation and grading |
+| [`impl_plan.md`](impl_plan.md) | Implementation plan and portability work |
+| [`AGENT_SPEC.md`](AGENT_SPEC.md) | Original experiment specification |
