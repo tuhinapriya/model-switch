@@ -58,9 +58,11 @@
     .output { border: 1px solid var(--line); background: #0c141d; border-radius: 10px; overflow: hidden; }
     .output-head { padding: 10px 12px; border-bottom: 1px solid #243240; font-weight: 700; font-size: 12px; }
     .output-body { padding: 12px; min-height: 90px; color: #d5e0e8; font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .output-part-label { display: block; margin: 0 0 4px; color: #8495a5; font: 10px/1.4 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .output-part + .output-part-label { margin-top: 12px; }
     .source-text { color: var(--green); }
     .target-text { color: var(--blue); }
-    .note { padding: 0 22px 17px; color: #8d9eae; font-size: 11px; }
+    .note { margin: 15px 22px 0; padding: 10px 12px; border-left: 2px solid #d6a562; border-radius: 0 7px 7px 0; background: #211b13; color: #d4bd98; font-size: 11px; }
     .empty { padding: 26px 22px; color: #8394a4; text-align: center; font-size: 13px; }
     .error { color: #ff9b9b; }
     @media (max-width: 620px) {
@@ -98,12 +100,12 @@
 
     <section class="panel result" aria-live="polite">
       <div class="section-head"><h2>Comparison</h2></div>
+      <div class="note" id="note" hidden></div>
       <div id="chart" class="empty">Your four-way timing comparison will appear here.</div>
       <details id="outputsDetails" hidden>
         <summary>Show the four answers</summary>
         <div class="outputs" id="outputs"></div>
       </details>
-      <div class="note" id="note" hidden></div>
     </section>
   </main>
 
@@ -168,21 +170,36 @@
         body.className = "output-body";
         const source = cleanModelText(run.source_text);
         const target = cleanModelText(run.target_text);
+        const escalates = key === "stateless_escalation" || key === "projected_escalation";
         if (source) {
+          const sourceLabel = document.createElement("span");
+          sourceLabel.className = "output-part-label";
+          sourceLabel.textContent = escalates
+            ? `1.7B prefix · ${run.source_output_prefix_tokens} tokens`
+            : "1.7B answer";
           const span = document.createElement("span");
-          span.className = "source-text";
+          span.className = "output-part source-text";
           span.textContent = source;
-          body.append(span);
+          body.append(sourceLabel, span);
         }
         if (target) {
-          if (source) body.append(document.createTextNode("\n"));
+          const targetLabel = document.createElement("span");
+          targetLabel.className = "output-part-label";
+          targetLabel.textContent = escalates ? "8B continuation after handoff" : "8B answer";
           const span = document.createElement("span");
-          span.className = "target-text";
+          span.className = "output-part target-text";
           span.textContent = target;
-          body.append(span);
+          body.append(targetLabel, span);
         }
         if (!source && !target) body.textContent = cleanModelText(run.answer) || "(empty answer)";
         card.append(heading, body);
+        if (key === "projected_escalation") {
+          const warning = document.createElement("div");
+          warning.className = "output-part-label";
+          warning.style.padding = "0 12px 12px";
+          warning.textContent = "Projected cache mapper is not validated; continuation may be corrupted.";
+          card.append(warning);
+        }
         container.append(card);
       });
       $("outputsDetails").hidden = false;
@@ -194,12 +211,15 @@
       renderOutputs(result.strategies);
       const smoke = result.mapping_metadata?.train_sequence_count < 300;
       const longContext = result.context_tokens >= 8192;
-      $("note").hidden = !smoke && !longContext;
+      const projectedRun = result.strategies.projected_escalation?.runs?.[0];
+      const prefixTokens = projectedRun?.source_output_prefix_tokens ?? result.source_prefix_tokens_requested;
+      $("note").hidden = false;
       $("note").textContent = [
+        `Switch policy: fixed after ${prefixTokens} tokens from the 1.7B model; it does not use a confidence trigger.`,
         longContext ? "This demo uses a synthetic 8K-token context to stress long-context handoff." : "",
-        smoke ? "The KV mapper is smoke-only, so treat its answer and timing as exploratory." : ""
+        smoke ? "The KV mapper is smoke-only, so projected output can be corrupted and its timing is exploratory." : ""
       ].filter(Boolean).join(" ");
-      setStatus("Comparison complete.");
+      setStatus(`Comparison complete · fixed switch after ${prefixTokens} small-model tokens.`);
     }
 
     async function startRun(demo = false) {
