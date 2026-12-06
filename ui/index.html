@@ -9,403 +9,262 @@
       color-scheme: dark;
       --bg: #090d13;
       --panel: #111923;
-      --panel-2: #151f2b;
-      --line: #263442;
-      --muted: #93a4b5;
+      --line: #293847;
+      --muted: #94a5b5;
       --text: #eaf1f7;
-      --green: #75e0ae;
+      --green: #c1f36b;
       --blue: #72c7ff;
-      --orange: #ffc27b;
-      --red: #ff8a8a;
-      --accent: #c1f36b;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       background: radial-gradient(900px 500px at 78% -10%, #1b2b3d 0%, transparent 68%), var(--bg);
       color: var(--text);
-      font: 14px/1.5 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font: 15px/1.5 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
-    button, input, select, textarea { font: inherit; }
+    .shell { width: min(920px, calc(100% - 36px)); margin: 0 auto; padding: 42px 0 56px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 26px; }
+    h1 { font-size: 25px; letter-spacing: -.03em; margin: 0; }
+    .subtitle { color: var(--muted); margin-top: 3px; font-size: 13px; }
+    .model { color: #c4d0db; border: 1px solid var(--line); background: #101821; border-radius: 999px; padding: 8px 13px; font-size: 12px; white-space: nowrap; }
+    .panel { border: 1px solid var(--line); background: linear-gradient(180deg, rgba(20,30,41,.98), rgba(15,23,32,.98)); border-radius: 16px; box-shadow: 0 16px 45px #0003; overflow: hidden; }
+    .prompt-area { padding: 22px; }
+    label { display: block; font-weight: 650; margin: 0 0 9px; }
+    textarea { width: 100%; min-height: 135px; resize: vertical; color: var(--text); border: 1px solid #354657; background: #0b121a; border-radius: 10px; padding: 13px 14px; outline: none; font: inherit; }
+    textarea:focus { border-color: #8daf4e; box-shadow: 0 0 0 3px #c1f36b15; }
     button { cursor: pointer; }
-    .shell { max-width: 1380px; margin: 0 auto; padding: 28px 28px 48px; }
-    header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
-    .brand { display: flex; align-items: center; gap: 13px; }
-    .mark { width: 38px; height: 38px; border: 1px solid #52657a; border-radius: 12px; display: grid; place-items: center; color: var(--accent); font-weight: 800; font-size: 18px; background: #182330; }
-    h1 { font-size: 20px; letter-spacing: -.02em; margin: 0; }
-    .subtitle { color: var(--muted); font-size: 12px; margin-top: 2px; }
-    .header-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-    .pill { border: 1px solid var(--line); background: #101821; border-radius: 999px; padding: 6px 10px; color: #c6d2de; font-size: 11px; }
-    .pill.warn { color: var(--orange); border-color: #735b39; background: #211b13; }
-    .pill.good { color: var(--green); border-color: #315746; background: #111e19; }
-    .layout { display: grid; grid-template-columns: minmax(290px, 350px) 1fr; gap: 18px; align-items: start; }
-    .panel { border: 1px solid var(--line); background: linear-gradient(180deg, rgba(20,30,41,.98), rgba(15,23,32,.98)); border-radius: 16px; box-shadow: 0 16px 45px #0003; }
-    .panel-head { padding: 17px 18px 12px; border-bottom: 1px solid #22303c; }
-    .panel-head h2 { margin: 0; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: #aebdcc; }
-    .panel-body { padding: 17px 18px 19px; }
-    label { display: block; font-size: 11px; color: #aebdcc; margin: 0 0 7px; }
-    .field { margin-bottom: 16px; }
-    select, input, textarea { width: 100%; color: var(--text); border: 1px solid #334352; background: #0b121a; border-radius: 9px; padding: 10px 11px; outline: none; }
-    textarea { min-height: 118px; resize: vertical; }
-    select:focus, input:focus, textarea:focus { border-color: #8daf4e; box-shadow: 0 0 0 3px #c1f36b15; }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .hint { color: #758697; font-size: 10px; margin-top: 6px; }
-    .primary { width: 100%; border: 0; border-radius: 10px; padding: 11px 14px; font-weight: 750; color: #111a0a; background: var(--accent); box-shadow: 0 6px 18px #c1f36b22; }
+    .primary { width: 100%; margin-top: 14px; border: 0; border-radius: 10px; padding: 13px 16px; font: inherit; font-weight: 750; color: #111a0a; background: var(--green); }
     .primary:hover { filter: brightness(1.06); }
-    .primary:disabled { cursor: wait; opacity: .5; }
-    .notice { border-left: 2px solid var(--orange); padding: 9px 11px; color: #c9b390; background: #211b13; border-radius: 0 8px 8px 0; font-size: 11px; margin: 13px 0 0; }
-    .main { display: grid; gap: 18px; }
-    .statusbar { padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; color: #bac8d5; }
-    .status-left { display: flex; gap: 10px; align-items: center; }
-    .dot { width: 8px; height: 8px; background: #718293; border-radius: 50%; }
-    .dot.live { background: var(--accent); box-shadow: 0 0 12px #c1f36b; animation: pulse 1.2s infinite; }
-    @keyframes pulse { 50% { opacity: .45; } }
-    .status-time { color: var(--muted); font-size: 11px; }
-    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 0 18px 17px; }
-    .metric { padding: 12px 13px; border: 1px solid #263442; border-radius: 11px; background: #0d151e; min-height: 76px; }
-    .metric-label { color: #8fa1b2; text-transform: uppercase; letter-spacing: .06em; font-size: 9px; }
-    .metric-value { font-size: 21px; font-weight: 760; margin-top: 5px; letter-spacing: -.03em; }
-    .metric-note { color: #7e90a1; font-size: 10px; margin-top: 2px; }
-    .chart-wrap { padding: 2px 18px 18px; }
-    .chart-title { color: #aebdcc; font-size: 11px; margin: 0 0 8px; }
-    canvas { display: block; width: 100%; height: 190px; border: 1px solid #263442; border-radius: 11px; background: #0b121a; }
-    .branch-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; padding: 0 18px 18px; }
-    .branch { border: 1px solid #293847; background: #0c141d; border-radius: 12px; overflow: hidden; min-height: 150px; }
-    .branch-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; border-bottom: 1px solid #243240; padding: 10px 12px; }
-    .branch-name { font-weight: 700; font-size: 12px; }
-    .branch-time { color: var(--muted); font-size: 10px; }
-    .branch-body { padding: 12px; color: #d5e0e8; font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; min-height: 80px; overflow-wrap: anywhere; }
+    .primary:disabled { cursor: wait; opacity: .55; }
+    .status { min-height: 23px; margin-top: 11px; color: var(--muted); font-size: 12px; }
+    .result { margin-top: 20px; }
+    .section-head { padding: 18px 22px 13px; border-bottom: 1px solid #22303c; }
+    h2 { margin: 0; font-size: 14px; letter-spacing: .03em; text-transform: uppercase; color: #b8c6d3; }
+    .chart { padding: 18px 22px 22px; }
+    .chart-caption { color: var(--muted); font-size: 12px; margin-bottom: 18px; }
+    .bar-row { display: grid; grid-template-columns: 190px minmax(50px, 1fr) 82px; gap: 12px; align-items: center; margin: 15px 0; }
+    .bar-label { color: #d2dde6; font-size: 13px; }
+    .bar-track { height: 24px; background: #0b121a; border-radius: 5px; overflow: hidden; }
+    .bar { height: 100%; min-width: 2px; border-radius: 5px; background: var(--blue); transition: width .35s ease; }
+    .bar.projected { background: var(--green); }
+    .bar-value { color: #dbe5ed; font-variant-numeric: tabular-nums; font-size: 12px; text-align: right; }
+    details { border-top: 1px solid #22303c; }
+    summary { cursor: pointer; padding: 15px 22px; color: #c8d4df; font-weight: 650; }
+    .outputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 22px 22px; }
+    .output { border: 1px solid var(--line); background: #0c141d; border-radius: 10px; overflow: hidden; }
+    .output-head { padding: 10px 12px; border-bottom: 1px solid #243240; font-weight: 700; font-size: 12px; }
+    .output-body { padding: 12px; min-height: 90px; color: #d5e0e8; font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
     .source-text { color: var(--green); }
     .target-text { color: var(--blue); }
-    .token-legend { padding: 0 18px 13px; display: flex; gap: 14px; color: #8597a7; font-size: 10px; }
-    .legend-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
-    .progress-list { max-height: 210px; overflow: auto; padding: 10px 18px 16px; }
-    .progress-item { display: flex; gap: 10px; padding: 6px 0; color: #9aabba; font-size: 11px; border-bottom: 1px solid #1c2935; }
-    .progress-item:last-child { border-bottom: 0; }
-    .progress-time { color: #647789; min-width: 64px; font-variant-numeric: tabular-nums; }
-    .history-list { display: grid; gap: 8px; }
-    .history-button { text-align: left; border: 1px solid #293847; color: #cdd8e2; background: #0d151e; border-radius: 9px; padding: 9px 10px; font-size: 11px; }
-    .history-button:hover { border-color: #6d824b; }
-    .muted { color: var(--muted); }
-    .empty { padding: 30px 20px; text-align: center; color: #738596; font-size: 12px; }
-    .foot { color: #647688; font-size: 10px; text-align: center; padding: 18px 0 0; }
-    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .metrics { grid-template-columns: repeat(2, 1fr); } }
-    @media (max-width: 560px) { .shell { padding: 18px 12px 32px; } header { align-items: flex-start; flex-direction: column; } .header-meta { justify-content: flex-start; } .branch-grid { grid-template-columns: 1fr; } .metrics { padding-left: 12px; padding-right: 12px; } }
+    .note { padding: 0 22px 17px; color: #8d9eae; font-size: 11px; }
+    .empty { padding: 26px 22px; color: #8394a4; text-align: center; font-size: 13px; }
+    .error { color: #ff9b9b; }
+    @media (max-width: 620px) {
+      .shell { width: min(100% - 24px, 920px); padding-top: 24px; }
+      header { align-items: flex-start; flex-direction: column; }
+      .bar-row { grid-template-columns: 130px minmax(30px, 1fr) 68px; gap: 8px; }
+      .outputs { grid-template-columns: 1fr; }
+      .prompt-area, .chart { padding-left: 15px; padding-right: 15px; }
+      .section-head, summary { padding-left: 15px; padding-right: 15px; }
+      .outputs { padding-left: 15px; padding-right: 15px; }
+    }
   </style>
 </head>
 <body>
-  <div class="shell">
+  <main class="shell">
     <header>
-      <div class="brand">
-        <div class="mark">K</div>
-        <div>
-          <h1>KV Handoff Lab</h1>
-          <div class="subtitle">Mid-generation escalation · local Apple Silicon run</div>
-        </div>
+      <div>
+        <h1>KV Handoff Lab</h1>
+        <div class="subtitle">Compare four ways to answer the same prompt on your Mac.</div>
       </div>
-      <div class="header-meta">
-        <span class="pill" id="runtimePill">Loading runtime…</span>
-        <span class="pill" id="modelsPill">Qwen3 1.7B → 8B · 4-bit</span>
-        <span class="pill warn" id="mapperPill">Checking mapper…</span>
-      </div>
+      <div class="model" id="modelLabel">Qwen3 1.7B → 8B · 4-bit · MLX</div>
     </header>
 
-    <div class="layout">
-      <aside class="panel">
-        <div class="panel-head"><h2>Start a comparison</h2></div>
-        <div class="panel-body">
-          <div class="field">
-            <label for="taskSelect">Task preset</label>
-            <select id="taskSelect"><option value="">Custom prompt</option></select>
-          </div>
-          <div class="field">
-            <label for="prompt">Prompt</label>
-            <textarea id="prompt" placeholder="Enter a task to run…"></textarea>
-          </div>
-          <div class="row">
-            <div class="field">
-              <label for="context">Context length</label>
-              <select id="context"><option value="2048">2K tokens</option><option value="8192">8K tokens</option></select>
-            </div>
-            <div class="field">
-              <label for="repeats">Runs</label>
-              <select id="repeats"><option value="1">1 · demo</option><option value="3">3 · compare</option><option value="5">5 · repeat</option></select>
-            </div>
-          </div>
-          <div class="row">
-            <div class="field">
-              <label for="prefix">Small-model prefix</label>
-              <input id="prefix" type="number" min="0" max="256" value="32">
-            </div>
-            <div class="field">
-              <label for="suffix">Suffix repair</label>
-              <select id="suffix"><option value="0">0 tokens</option><option value="32" selected>32 tokens</option><option value="128">128 tokens</option></select>
-            </div>
-          </div>
-          <div class="field">
-            <label for="continuation">Target continuation tokens</label>
-            <input id="continuation" type="number" min="1" max="512" value="96">
-            <div class="hint">Each run compares small-only, large-only, stateless and projected escalation sequentially.</div>
-          </div>
-          <button class="primary" id="startButton">Run comparison</button>
-          <div class="notice" id="mapperNotice">Mapper status will appear here.</div>
-        </div>
-        <div class="panel-head"><h2>Recent runs</h2></div>
-        <div class="panel-body history-list" id="history"><div class="muted">No saved runs yet.</div></div>
-      </aside>
+    <section class="panel">
+      <div class="prompt-area">
+        <label for="prompt">Prompt</label>
+        <textarea id="prompt" placeholder="Enter a prompt to compare…"></textarea>
+        <button class="primary" id="startButton">Run comparison</button>
+        <div class="status" id="status" aria-live="polite">Ready when you are.</div>
+      </div>
+    </section>
 
-      <main class="main">
-        <section class="panel">
-          <div class="statusbar">
-            <div class="status-left"><span class="dot" id="statusDot"></span><span id="statusText">Ready when you are</span></div>
-            <span class="status-time" id="runClock">—</span>
-          </div>
-          <div class="metrics">
-            <div class="metric"><div class="metric-label">Handoff speedup</div><div class="metric-value" id="speedup">—</div><div class="metric-note">stateless ÷ projected</div></div>
-            <div class="metric"><div class="metric-label">Projected task score</div><div class="metric-value" id="quality">—</div><div class="metric-note" id="qualityNote">rubric score</div></div>
-            <div class="metric"><div class="metric-label">Capability recovery G</div><div class="metric-value" id="recovery">—</div><div class="metric-note">undefined when scores tie</div></div>
-            <div class="metric"><div class="metric-label">Context / suffix</div><div class="metric-value" id="contextMetric">—</div><div class="metric-note" id="mapperMetric">mapper status</div></div>
-          </div>
-          <div class="chart-wrap">
-            <div class="chart-title">Handoff to first target token · seconds</div>
-            <canvas id="timingChart" width="1100" height="250" aria-label="Handoff timing comparison chart"></canvas>
-          </div>
-          <div class="token-legend"><span><i class="legend-dot" style="background:var(--green)"></i>1.7B source tokens</span><span><i class="legend-dot" style="background:var(--blue)"></i>8B target tokens</span><span class="muted">All timing uses this Mac and selected MLX runtime.</span></div>
-          <div class="branch-grid" id="branches">
-            <div class="empty" style="grid-column:1/-1">Start a run to see the four outputs and their measured handoff.</div>
-          </div>
-        </section>
-
-        <section class="panel">
-          <div class="panel-head"><h2>Run timeline</h2></div>
-          <div class="progress-list" id="timeline"><div class="muted">Run events will stream here.</div></div>
-        </section>
-      </main>
-    </div>
-    <div class="foot">Local demo · measurements are labeled with model, backend, context, mapper and run count. Smoke-mapper results are not quality validation.</div>
-  </div>
+    <section class="panel result" aria-live="polite">
+      <div class="section-head"><h2>Comparison</h2></div>
+      <div id="chart" class="empty">Your four-way timing comparison will appear here.</div>
+      <details id="outputsDetails" hidden>
+        <summary>Show the four answers</summary>
+        <div class="outputs" id="outputs"></div>
+      </details>
+      <div class="note" id="note" hidden></div>
+    </section>
+  </main>
 
   <script>
     const $ = (id) => document.getElementById(id);
-    const strategyNames = {
-      small_only: "Small only · 1.7B",
-      large_only: "Large only · 8B",
-      stateless_escalation: "Stateless escalation",
-      projected_escalation: "Projected KV handoff"
-    };
-    let taskMap = new Map();
-    let currentSource = null;
-    let runStart = 0;
+    const branches = [
+      ["small_only", "Small model · 1.7B"],
+      ["large_only", "Large model · 8B"],
+      ["stateless_escalation", "Stateless escalation"],
+      ["projected_escalation", "Projected KV handoff"]
+    ];
+    let eventSource = null;
 
-    function addTimeline(message) {
-      const list = $("timeline");
-      if (list.querySelector(".muted")) list.innerHTML = "";
-      const row = document.createElement("div");
-      row.className = "progress-item";
-      const when = document.createElement("span");
-      when.className = "progress-time";
-      when.textContent = new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit"});
-      const text = document.createElement("span");
-      text.textContent = message;
-      row.append(when, text);
-      list.prepend(row);
+    function setStatus(message, error = false) {
+      $("status").textContent = message;
+      $("status").classList.toggle("error", error);
     }
 
-    function setBusy(busy, text) {
-      $("startButton").disabled = busy;
-      $("statusDot").classList.toggle("live", busy);
-      $("statusText").textContent = text;
-      if (!busy) $("runClock").textContent = "—";
+    function cleanModelText(value) {
+      return String(value || "").replace(/<\|[^>]+\|>/g, "").trim();
     }
 
-    function updateClock() {
-      if (!runStart) return;
-      $("runClock").textContent = `${((performance.now() - runStart) / 1000).toFixed(1)} s`;
-      if (!$("startButton").disabled) return;
-      requestAnimationFrame(updateClock);
-    }
-
-    function escapeText(s) {
-      return String(s || "").replace(/[&<>"']/g, (c) => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;"}[c]));
-    }
-
-    function cleanModelText(s) {
-      return String(s || "").replace(/<\|[^>]+\|>/g, "");
-    }
-
-    function renderBranch(strategy, run, score) {
-      const card = document.createElement("article");
-      card.className = "branch";
-      const heading = document.createElement("div");
-      heading.className = "branch-head";
-      const name = document.createElement("span");
-      name.className = "branch-name";
-      name.textContent = strategyNames[strategy] || strategy;
-      const timing = document.createElement("span");
-      timing.className = "branch-time";
-      timing.textContent = `${Number(run.handoff_to_first_token_seconds || 0).toFixed(3)} s · ${Number(run.end_to_end_seconds || 0).toFixed(2)} s total`;
-      heading.append(name, timing);
-      const body = document.createElement("div");
-      body.className = "branch-body";
-      const source = document.createElement("span"); source.className = "source-text"; source.textContent = cleanModelText(run.source_text);
-      const target = document.createElement("span"); target.className = "target-text"; target.textContent = cleanModelText(run.target_text);
-      body.append(source, target);
-      if (score !== null && score !== undefined) {
-        const badge = document.createElement("div");
-        badge.className = "branch-time";
-        badge.style.padding = "0 12px 10px";
-        badge.textContent = `Task rubric: ${(Number(score) * 100).toFixed(0)}%`;
-        card.append(heading, body, badge);
-      } else card.append(heading, body);
-      return card;
-    }
-
-    function drawChart(strategies) {
-      const canvas = $("timingChart");
-      const ctx = canvas.getContext("2d");
-      const scale = window.devicePixelRatio || 1;
-      const rect = canvas.getBoundingClientRect();
-      canvas.width = Math.max(600, Math.floor(rect.width * scale));
-      canvas.height = Math.floor(190 * scale);
-      ctx.scale(scale, scale);
-      const width = canvas.width / scale;
-      const height = 190;
-      ctx.clearRect(0, 0, width, height);
-      ctx.font = "11px ui-sans-serif, sans-serif";
-      ctx.fillStyle = "#91a4b6";
-      const series = [
-        ["Stateless", strategies.stateless_escalation?.median_handoff_to_first_token_seconds, "#72c7ff"],
-        ["Projected", strategies.projected_escalation?.median_handoff_to_first_token_seconds, "#c1f36b"]
-      ];
-      const max = Math.max(0.01, ...series.map((s) => Number(s[1] || 0))) * 1.18;
-      const left = 105, right = 50, top = 28, barHeight = 30, gap = 43;
-      ctx.strokeStyle = "#263442";
-      for (let i = 0; i <= 4; i++) {
-        const x = left + (width - left - right) * i / 4;
-        ctx.beginPath(); ctx.moveTo(x, top - 8); ctx.lineTo(x, height - 18); ctx.stroke();
-        ctx.fillText(`${(max * i / 4).toFixed(2)}s`, x - 13, height - 4);
-      }
-      series.forEach((s, i) => {
-        const y = top + i * (barHeight + gap);
-        ctx.fillStyle = "#c5d1dc"; ctx.fillText(s[0], 15, y + 19);
-        const value = Number(s[1] || 0);
-        const bar = Math.max(value > 0 ? 2 : 0, (width - left - right) * value / max);
-        ctx.fillStyle = s[2]; ctx.globalAlpha = .85; ctx.fillRect(left, y, bar, barHeight); ctx.globalAlpha = 1;
-        ctx.fillStyle = "#eaf1f7"; ctx.fillText(`${value.toFixed(3)} s`, left + bar + 8, y + 19);
+    function renderChart(strategies) {
+      const values = branches.map(([key]) => Number(strategies[key]?.median_end_to_end_seconds || 0));
+      const max = Math.max(...values, 0.001);
+      const chart = $("chart");
+      chart.className = "chart";
+      chart.innerHTML = '<div class="chart-caption">Total time to answer · seconds · shorter is faster</div>';
+      branches.forEach(([key, label], index) => {
+        const row = document.createElement("div");
+        row.className = "bar-row";
+        const name = document.createElement("div");
+        name.className = "bar-label";
+        name.textContent = label;
+        const track = document.createElement("div");
+        track.className = "bar-track";
+        const bar = document.createElement("div");
+        bar.className = `bar${key === "projected_escalation" ? " projected" : ""}`;
+        bar.style.width = `${Math.max(values[index] > 0 ? 1 : 0, values[index] / max * 100)}%`;
+        track.append(bar);
+        const value = document.createElement("div");
+        value.className = "bar-value";
+        value.textContent = `${values[index].toFixed(2)} s`;
+        row.append(name, track, value);
+        chart.append(row);
       });
     }
 
+    function renderOutputs(strategies) {
+      const container = $("outputs");
+      container.innerHTML = "";
+      branches.forEach(([key, label]) => {
+        const run = strategies[key]?.runs?.[0];
+        if (!run) return;
+        const card = document.createElement("article");
+        card.className = "output";
+        const heading = document.createElement("div");
+        heading.className = "output-head";
+        heading.textContent = label;
+        const body = document.createElement("div");
+        body.className = "output-body";
+        const source = cleanModelText(run.source_text);
+        const target = cleanModelText(run.target_text);
+        if (source) {
+          const span = document.createElement("span");
+          span.className = "source-text";
+          span.textContent = source;
+          body.append(span);
+        }
+        if (target) {
+          if (source) body.append(document.createTextNode("\n"));
+          const span = document.createElement("span");
+          span.className = "target-text";
+          span.textContent = target;
+          body.append(span);
+        }
+        if (!source && !target) body.textContent = cleanModelText(run.answer) || "(empty answer)";
+        card.append(heading, body);
+        container.append(card);
+      });
+      $("outputsDetails").hidden = false;
+      $("outputsDetails").open = false;
+    }
+
     function renderResult(result) {
-      const strategies = result.strategies;
-      $("branches").innerHTML = "";
-      for (const key of ["small_only", "large_only", "stateless_escalation", "projected_escalation"]) {
-        const summary = strategies[key];
-        const run = summary?.runs?.[0];
-        if (run) $("branches").append(renderBranch(key, run, summary.task_score));
-      }
-      const speedup = result.median_handoff_speedup;
-      $("speedup").textContent = speedup == null ? "—" : `${speedup.toFixed(2)}×`;
-      const scores = result.aggregate_task_scores || {};
-      $("quality").textContent = scores.projected_escalation == null ? "—" : `${(scores.projected_escalation * 100).toFixed(0)}%`;
-      $("qualityNote").textContent = scores.projected_escalation == null ? "custom prompt · no grader" : `stateless ${(scores.stateless_escalation * 100).toFixed(0)}% · projected rubric`;
-      const g = result.capability_gap_recovery?.g;
-      $("recovery").textContent = g == null ? "N/A" : `${(g * 100).toFixed(0)}%`;
-      $("contextMetric").textContent = `${(result.context_tokens / 1024).toFixed(result.context_tokens % 1024 ? 1 : 0)}K / ${result.suffix_repair}`;
-      $("mapperMetric").textContent = result.mapping_metadata?.train_sequence_count ? `${result.mapping_metadata.train_sequence_count} calibration sequences` : "mapper metadata unavailable";
-      drawChart(strategies);
-      addTimeline(`Run complete · ${result.context_tokens} context tokens · ${result.runtime || result.runtime_info?.platform || "Mac"}`);
+      renderChart(result.strategies);
+      renderOutputs(result.strategies);
+      const smoke = result.mapping_metadata?.train_sequence_count < 300;
+      $("note").hidden = !smoke;
+      $("note").textContent = smoke ? "Projected KV handoff uses a smoke-only mapper; treat its answer and timing as diagnostic." : "";
+      setStatus("Comparison complete.");
     }
 
-    function handleEvent(event) {
-      const data = JSON.parse(event.data);
-      if (data.event === "queued") addTimeline(data.message);
-      if (data.event === "run_started") {
-        runStart = performance.now(); updateClock(); setBusy(true, `Running ${data.context_tokens}-token task`);
-        addTimeline(`Task started · ${data.context_tokens} context tokens`);
-      }
-      if (data.event === "backend_loading") addTimeline(data.message);
-      if (data.event === "backend_ready") addTimeline(data.message);
-      if (data.event === "branch_started") {
-        setBusy(true, `Running ${strategyNames[data.strategy] || data.strategy}`);
-        addTimeline(`Started · ${strategyNames[data.strategy] || data.strategy} · run ${data.run + 1}`);
-      }
-      if (data.event === "handoff_ready") {
-        addTimeline(`Handoff ready · ${strategyNames[data.strategy] || data.strategy} · ${Number(data.handoff_seconds).toFixed(3)} s`);
-      }
-      if (data.event === "branch_complete") {
-        addTimeline(`Branch complete · ${strategyNames[data.strategy] || data.strategy}`);
-      }
-      if (data.event === "run_complete") { renderResult(data.result); setBusy(false, "Comparison complete"); }
-      if (data.event === "run_error") { addTimeline(`Error · ${data.message}`); setBusy(false, "Run failed"); }
-    }
-
-    async function loadConfig() {
-      const config = await fetch("/api/config").then((r) => r.json());
-      const device = config.runtime?.default_device || "Apple GPU";
-      $("runtimePill").textContent = `M4 Pro · ${device} · ${config.runtime?.mlx || "MLX"}`;
-      const map = config.mapping || {};
-      $("mapperPill").textContent = map.label || "Mapper unavailable";
-      $("mapperPill").className = `pill ${map.smoke ? "warn" : map.available ? "good" : "warn"}`;
-      $("mapperNotice").textContent = map.warning || `Mapper: ${map.path || "not configured"}`;
-      $("mapperMetric").textContent = map.train_sequences ? `${map.train_sequences} calibration sequences` : "mapper status";
-      for (const task of config.tasks || []) {
-        taskMap.set(task.id, task);
-        const option = document.createElement("option");
-        option.value = task.id;
-        option.textContent = `${task.category} · ${task.id.replaceAll("_", " ")}`;
-        $("taskSelect").append(option);
-      }
-      const runs = await fetch("/api/history").then((r) => r.json());
-      const list = $("history"); list.innerHTML = "";
-      if (!runs.runs.length) list.innerHTML = '<div class="muted">No saved runs yet.</div>';
-      for (const run of runs.runs.slice().reverse()) {
-        const button = document.createElement("button"); button.className = "history-button";
-        const task = run.task?.id || "custom prompt";
-        button.textContent = `${task} · ${run.context_tokens} tokens · ${Number(run.median_handoff_speedup || 0).toFixed(2)}×`;
-        button.onclick = () => renderResult(run);
-        list.append(button);
-      }
-    }
-
-    $("taskSelect").addEventListener("change", (event) => {
-      const task = taskMap.get(event.target.value);
-      if (task) $("prompt").value = task.prompt;
-    });
-
-    $("startButton").addEventListener("click", async () => {
-      const selectedTask = $("taskSelect").value;
+    async function startRun() {
       const prompt = $("prompt").value.trim();
-      if (!selectedTask && !prompt) { addTimeline("Choose a task or enter a prompt first."); return; }
-      setBusy(true, "Starting run…");
-      $("branches").innerHTML = '<div class="empty" style="grid-column:1/-1">Running branches sequentially on the Mac GPU…</div>';
-      $("timeline").innerHTML = "";
-      const payload = {
-        task_id: selectedTask || null,
-        prompt: selectedTask ? null : prompt,
-        context_tokens: Number($("context").value),
-        source_prefix_tokens: Number($("prefix").value),
-        continuation_tokens: Number($("continuation").value),
-        suffix_repair: Number($("suffix").value),
-        repeats: Number($("repeats").value)
-      };
+      if (!prompt) {
+        setStatus("Enter a prompt first.", true);
+        $("prompt").focus();
+        return;
+      }
+      const button = $("startButton");
+      button.disabled = true;
+      button.textContent = "Running comparison…";
+      $("chart").className = "empty";
+      $("chart").textContent = "Running four comparisons on the Mac…";
+      $("outputsDetails").hidden = true;
+      $("note").hidden = true;
+      setStatus("Starting…");
+      if (eventSource) eventSource.close();
       try {
-        const response = await fetch("/api/runs", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)});
+        const response = await fetch("/api/runs", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({prompt})
+        });
         const body = await response.json();
-        if (!response.ok) throw new Error(body.detail || "Could not start run");
-        currentSource = new EventSource(`/api/runs/${body.run_id}/events`);
-        currentSource.onmessage = handleEvent;
-        currentSource.onerror = () => { if (currentSource) currentSource.close(); currentSource = null; };
-        currentSource.addEventListener("error", () => {});
-      } catch (error) { addTimeline(`Error · ${error.message}`); setBusy(false, "Run failed"); }
+        if (!response.ok) throw new Error(body.detail || "Could not start comparison");
+        eventSource = new EventSource(`/api/runs/${body.run_id}/events`);
+        eventSource.onmessage = (message) => {
+          const data = JSON.parse(message.data);
+          if (data.event === "queued") setStatus("Queued on the Mac GPU…");
+          if (data.event === "backend_loading") setStatus("Loading models for the first run…");
+          if (data.event === "backend_ready") setStatus("Running the four comparisons…");
+          if (data.event === "branch_started") setStatus(`Running ${branches.find(([key]) => key === data.strategy)?.[1] || "comparison"}…`);
+          if (data.event === "run_complete") {
+            renderResult(data.result);
+            button.disabled = false;
+            button.textContent = "Run comparison";
+            eventSource.close();
+            eventSource = null;
+          }
+          if (data.event === "run_error") {
+            setStatus(data.message, true);
+            $("chart").className = "empty";
+            $("chart").textContent = "Comparison could not be completed.";
+            button.disabled = false;
+            button.textContent = "Run comparison";
+            eventSource.close();
+            eventSource = null;
+          }
+        };
+        eventSource.onerror = () => {
+          if (!eventSource) return;
+          eventSource.close();
+          eventSource = null;
+          if (button.disabled) {
+            setStatus("Connection to the run was interrupted. Refresh and try again.", true);
+            button.disabled = false;
+            button.textContent = "Run comparison";
+          }
+        };
+      } catch (error) {
+        setStatus(error.message, true);
+        button.disabled = false;
+        button.textContent = "Run comparison";
+      }
+    }
+
+    $("startButton").addEventListener("click", startRun);
+    $("prompt").addEventListener("keydown", (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === "Enter") startRun();
     });
 
-    window.addEventListener("resize", () => {
-      const last = window.__lastResult;
-      if (last) drawChart(last.strategies);
-    });
-    const oldRender = renderResult;
-    renderResult = function(result) { window.__lastResult = result; oldRender(result); };
-    loadConfig().catch((error) => { $("mapperNotice").textContent = `Dashboard config error: ${error.message}`; });
+    fetch("/api/config").then((response) => response.json()).then((config) => {
+      const source = config.source_model?.split("/").pop() || "Qwen3 1.7B";
+      const target = config.target_model?.split("/").pop() || "Qwen3 8B";
+      $("modelLabel").textContent = `${source} → ${target} · 4-bit · MLX`;
+    }).catch(() => {});
   </script>
 </body>
 </html>
