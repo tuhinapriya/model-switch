@@ -27,8 +27,12 @@ def _rope_cos_sin(length: int, offset: int, head_dim: int, theta: float, dtype):
     frequencies = mx.arange(0, head_dim, 2, dtype=mx.float32) / head_dim
     inv_freq = mx.power(mx.array(theta, dtype=mx.float32), -frequencies)
     angles = positions * inv_freq[None, :]
-    cos = mx.repeat(mx.cos(angles), 2, axis=-1).astype(dtype)[None, None, :, :]
-    sin = mx.repeat(mx.sin(angles), 2, axis=-1).astype(dtype)[None, None, :, :]
+    # MLX Qwen3 uses non-traditional RoPE: the first and second halves of a
+    # head are rotated as pairs. Frequencies therefore repeat by halves
+    # ([f0, f1, ..., f0, f1, ...]), not adjacently ([f0, f0, f1, f1, ...]).
+    cos_half, sin_half = mx.cos(angles), mx.sin(angles)
+    cos = mx.concatenate((cos_half, cos_half), axis=-1).astype(dtype)[None, None, :, :]
+    sin = mx.concatenate((sin_half, sin_half), axis=-1).astype(dtype)[None, None, :, :]
     return cos, sin
 
 

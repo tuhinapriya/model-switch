@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Iterable
 
 import mlx.core as mx
+import numpy as np
 
 from mlx_projection import MLXRidgeMap
 from mlx_projection import inverse_rope, stack_features
@@ -57,10 +58,13 @@ class StreamingRidge:
             mean_y = mx.zeros_like(self.sum_y)
             gram, cross = self.sum_xx, self.sum_xy
         system = gram + l2_reg * mx.eye(self.feature_dim, dtype=mx.float32)
-        # MLX 0.32.5 has no GPU kernel for linalg.solve; execute this small
-        # calibration solve on the CPU while keeping model/cache work on GPU.
-        weight = mx.linalg.solve(system, cross, stream=mx.cpu)
-        bias = mean_y - mean_x @ weight
+        # MLX 0.32.5 has no GPU kernel for linalg.solve. NumPy is linked to
+        # Apple's Accelerate on macOS; solving via mx.linalg.solve here was
+        # prohibitively slow for the 4K-wide systems produced by k=4.
+        mx.eval(system, cross, mean_x, mean_y)
+        weight_np = np.linalg.solve(np.asarray(system), np.asarray(cross))
+        bias_np = np.asarray(mean_y) - np.asarray(mean_x) @ weight_np
+        weight, bias = mx.array(weight_np), mx.array(bias_np)
         mx.eval(weight, bias)
         if not bool(mx.all(mx.isfinite(weight)).item()) or not bool(mx.all(mx.isfinite(bias)).item()):
             raise RuntimeError("non-finite ridge coefficients")
@@ -175,7 +179,8 @@ def calibrate_pair(
         value_accumulators.append(StreamingRidge(feature_dim, kv_dim))
 
     train_count = 0
-    for token_ids in training_token_sequences:
+    training = list(training_token_sequences)
+    for sequence_index, token_ids in enumerate(training, start=1):
         if not token_ids:
             continue
         source_cache, target_cache = _paired_caches(source_model, target_model, token_ids)
@@ -185,13 +190,15 @@ def calibrate_pair(
             value_accumulators[target_layer].update(xv, yv)
         train_count += 1
         del source_cache, target_cache
+        if sequence_index % 25 == 0 or sequence_index == len(training):
+            print(f"Fitted cache statistics: {sequence_index}/{len(training)} training sequences", flush=True)
     if train_count == 0:
         raise ValueError("no non-empty training token sequences")
 
-    calibrations = [
-        fit_layer(selected, key_accumulators[i], value_accumulators[i], l2_reg)
-        for i, selected in enumerate(layer_selections)
-    ]
+    calibrations = []
+    for i, selected in enumerate(layer_selections):
+        print(f"Solving ridge maps: target layer {i + 1}/{target_layer_count}", flush=True)
+        calibrations.append(fit_layer(selected, key_accumulators[i], value_accumulators[i], l2_reg))
     deployment = [
         LayerCalibration(
             item.source_layers,
@@ -210,7 +217,8 @@ def calibrate_pair(
         for i in range(target_layer_count)
     ]
     val_count = 0
-    for token_ids in validation_token_sequences:
+    validation = list(validation_token_sequences)
+    for sequence_index, token_ids in enumerate(validation, start=1):
         if not token_ids:
             continue
         source_cache, target_cache = _paired_caches(source_model, target_model, token_ids)
@@ -223,6 +231,8 @@ def calibrate_pair(
                 metrics[i]["value"][label].update(pv, yv)
         val_count += 1
         del source_cache, target_cache
+        if sequence_index % 16 == 0 or sequence_index == len(validation):
+            print(f"Validated cache maps: {sequence_index}/{len(validation)} sequences", flush=True)
     if val_count == 0:
         raise ValueError("no non-empty validation token sequences")
 
@@ -235,6 +245,55 @@ def calibrate_pair(
             "value": {kind: stats.result() for kind, stats in item["value"].items()},
         })
     return deployment, report
+
+
+def validate_next_token_agreement(
+    source_model,
+    target_model,
+    token_sequences: Iterable[list[int]],
+    mappings: list[LayerCalibration],
+    *,
+    suffix_length: int = 32,
+) -> dict:
+    """Compare target-native and projected-cache next-token logits on held-out text."""
+    from mlx_engine import TokenCacheLedger, projected_handoff
+
+    matches = source_matches = count = 0
+    cosines = []
+    for token_ids in token_sequences:
+        if len(token_ids) <= suffix_length:
+            continue
+        source_logits, source_cache = forward(source_model, token_ids, cache_for(source_model))
+        target_logits, _ = forward(target_model, token_ids, cache_for(target_model))
+        ledger = TokenCacheLedger(list(token_ids), len(token_ids))
+        projected = projected_handoff(
+            source_cache,
+            target_model,
+            ledger,
+            [item.as_projection() for item in mappings],
+            suffix_length=suffix_length,
+        )
+        projected_logits = projected.logits[0].astype(mx.float32)
+        target_vector = target_logits[0].astype(mx.float32)
+        source_vector = source_logits[0].astype(mx.float32)
+        matches += int(mx.argmax(projected_logits).item() == mx.argmax(target_vector).item())
+        source_matches += int(mx.argmax(source_vector).item() == mx.argmax(target_vector).item())
+        cosine = mx.sum(projected_logits * target_vector) / (
+            mx.linalg.norm(projected_logits) * mx.linalg.norm(target_vector) + 1e-12
+        )
+        cosines.append(float(cosine.item()))
+        count += 1
+        del source_cache, projected
+    agreement = matches / count if count else None
+    source_agreement = source_matches / count if count else None
+    return {
+        "sequences": count,
+        "projected_top1_agreement": agreement,
+        "source_top1_agreement": source_agreement,
+        "mean_logit_cosine": sum(cosines) / len(cosines) if cosines else None,
+        "passed": count >= 32 and agreement is not None and agreement >= 0.70,
+        "gate": "at least 70% projected/native next-token agreement over 32+ held-out sequences",
+    }
 
 
 def select_topk_source_layers(

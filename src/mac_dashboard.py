@@ -33,8 +33,8 @@ from task_grader import grade_answer
 ROOT = Path(__file__).resolve().parents[1]
 UI_PATH = ROOT / "ui" / "index.html"
 TASKS_PATH = Path(os.environ.get("KV_EVAL_TASKS", ROOT / "data" / "eval_tasks.json"))
-MAPPING_PATH = Path(os.environ.get("KV_MAPPINGS_PATH", ROOT / "artifacts" / "mac_kv_maps_smoke.safetensors"))
-MAPPING_REPORT_PATH = Path(os.environ.get("KV_MAPPING_REPORT", ROOT / "artifacts" / "mac_calibration_smoke.json"))
+MAPPING_PATH = Path(os.environ.get("KV_MAPPINGS_PATH", ROOT / "artifacts" / "mac_kv_maps_calibrated_k4.safetensors"))
+MAPPING_REPORT_PATH = Path(os.environ.get("KV_MAPPING_REPORT", ROOT / "artifacts" / "mac_calibration_calibrated_k4.json"))
 RUN_HISTORY_PATH = Path(os.environ.get("KV_RUN_HISTORY", ROOT / "artifacts" / "mac_dashboard_runs.jsonl"))
 
 
@@ -97,16 +97,21 @@ class DashboardState:
                 r2 = layer.get(kind, {}).get("bfloat16", {}).get("r2")
                 if r2 is not None and r2 < 0:
                     bad_r2 = True
-        smoke = train_count < 300 or validation_count < 50 or bad_r2
+        generation = report.get("generation_validation", {})
+        generation_passed = bool(generation.get("passed"))
+        projection_passed = bool(metadata.get("projection_validation_passed"))
+        smoke = train_count < 300 or validation_count < 32 or bad_r2 or not generation_passed or not projection_passed
         return {
             "available": True,
-            "label": "Smoke mapper · not validated" if smoke else "Calibrated mapper",
+            "label": "Projection not validated" if smoke else "Projection checks passed",
             "smoke": smoke,
             "train_sequences": train_count,
             "validation_sequences": validation_count,
             "negative_validation_r2": bad_r2,
+            "generation_validation": generation,
+            "projection_validation_passed": projection_passed,
             "path": str(MAPPING_PATH.relative_to(ROOT)) if MAPPING_PATH.is_relative_to(ROOT) else str(MAPPING_PATH),
-            "warning": "Smoke-only mapping. Its task scores and speed are diagnostic, not validation." if smoke else None,
+            "warning": "" if not smoke else "KV projection checks have not passed.",
         }
 
     def load_backend(self, emit) -> tuple[Any, Any, list, dict]:
@@ -121,6 +126,8 @@ class DashboardState:
                 if not MAPPING_PATH.exists():
                     raise FileNotFoundError(f"mapper artifact not found: {MAPPING_PATH}")
                 calibrations, metadata = load_calibrations(MAPPING_PATH)
+                if metadata.get("mapper_format_version") != 2:
+                    raise ValueError("mapper artifact predates held-out projection validation; recalibrate before using it")
                 expected = {
                     "source_model_id": SOURCE_MLX_MODEL,
                     "source_model_revision": SOURCE_MLX_REVISION,

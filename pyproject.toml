@@ -29,6 +29,9 @@ mac = [
   "fastapi==0.165.1",
   "uvicorn==0.55.0",
 ]
+mac-calibration = [
+  "datasets==5.2.0",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

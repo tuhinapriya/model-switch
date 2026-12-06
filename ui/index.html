@@ -245,7 +245,7 @@
     }
 
     function renderResult(result) {
-      const smoke = result.mapping_metadata?.train_sequence_count < 300;
+      const smoke = result.mapping_metadata?.projection_validation_passed !== true;
       renderChart(result.strategies, smoke);
       const projectedRun = result.strategies.projected_escalation?.runs?.[0];
       const prefixTokens = projectedRun?.source_output_prefix_tokens ?? result.source_prefix_tokens_requested;
