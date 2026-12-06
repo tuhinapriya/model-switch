@@ -115,7 +115,7 @@
         <h1>KV Handoff Lab</h1>
         <div class="subtitle">Compare four ways to answer the same prompt.</div>
       </div>
-      <div class="model" id="modelLabel">Qwen3 1.7B → 8B · 4-bit · MLX</div>
+      <div class="model" id="modelLabel">Qwen3 1.7B → 8B</div>
     </header>
 
     <section class="panel">
@@ -133,7 +133,7 @@
     <section class="panel progress-panel" id="runProgress" aria-live="polite" hidden>
       <div class="progress-summary">
         <div>
-          <div class="progress-kicker">What's happening</div>
+          <div class="progress-kicker">Progress</div>
           <div class="progress-current" id="progressCurrent">Preparing the comparison…</div>
           <div class="progress-detail" id="progressDetail">The four approaches run one at a time.</div>
         </div>
@@ -478,7 +478,7 @@
     fetch("/api/config").then((response) => response.json()).then((config) => {
       const source = config.source_model?.split("/").pop() || "Qwen3 1.7B";
       const target = config.target_model?.split("/").pop() || "Qwen3 8B";
-      $("modelLabel").textContent = `${source} → ${target} · 4-bit · MLX`;
+      $("modelLabel").textContent = `${source} → ${target}`;
     }).catch(() => {});
   </script>
 </body>

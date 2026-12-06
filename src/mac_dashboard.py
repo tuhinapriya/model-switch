@@ -117,7 +117,7 @@ class DashboardState:
     def load_backend(self, emit) -> tuple[Any, Any, list, dict]:
         with self.backend_lock:
             if self.models is None:
-                emit({"event": "backend_loading", "message": "Loading pinned 4-bit models into MLX memory…"})
+                emit({"event": "backend_loading", "message": "Loading the models for this comparison…"})
                 source = load_model(SOURCE_MLX_MODEL)
                 target = load_model(TARGET_MLX_MODEL)
                 validate_pair(source, target)
