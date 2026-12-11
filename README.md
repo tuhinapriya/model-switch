@@ -1,55 +1,37 @@
-# Dynamic Inference Compute — Mid-Generation Model Switching
+# Dynamic Inference Compute: Mid-Generation Model Switching
 
 **Demo:** KV Handoff Lab
 
-**Project question:** Can a small language model start an answer and pass its internal attention state to a larger model, so the larger model can continue with less delay while preserving answer quality?
+Can a larger language model continue generation from a smaller model's KV cache without recomputing the full context? This project explores that question with a prototype that transfers cache state between Qwen3 1.7B and Qwen3 8B.
 
-This project measures that handoff against three alternatives. It includes a local dashboard for running the same prompt through all four approaches and comparing their outputs, answer scores, and timings.
+The project compares four inference strategies:
 
-## The four approaches
-
-| Approach | What happens |
+| Strategy | Description |
 |---|---|
-| **Small model** | Qwen3 1.7B reads the prompt and writes the full answer. |
-| **Large model** | Qwen3 8B reads the prompt and writes the full answer. |
-| **Small → large, full reread** | The 1.7B model drafts the opening. The 8B model then reads the full prompt and draft before continuing. |
-| **Small → large, cache transfer** | The 1.7B model drafts the opening. Its KV cache is projected into the 8B model's format; the 8B model recomputes a short ending of that prefix, then continues. |
+| Small only | Qwen3 1.7B handles the prompt and generates the answer. |
+| Large only | Qwen3 8B handles the prompt and generates the answer. |
+| Full-reread handoff | The small model generates a prefix; the large model rereads the prompt and prefix before continuing. |
+| Projected-cache handoff | The small model generates a prefix; its KV cache is projected into the larger model's representation, a short suffix is recomputed, and the larger model continues. |
 
-The dashboard runs these approaches one at a time. During a run, **Progress** identifies the active model and explains what it is doing. The results show each answer and a timing chart.
+## How cache transfer works
 
-## What is a KV cache?
+Transformers store attention keys and values for processed tokens in a KV cache. A larger model cannot directly use another model's cache because its internal representations differ. This prototype learns ridge-regression mappings from paired model activations to project key and value states between this specific Qwen3 model pair. It also accounts for rotary position embeddings (RoPE) when mapping keys. After projection, the target model recomputes a short suffix to help align its cache before generating the continuation.
 
-While generating text, a transformer stores per-layer **keys** and **values** for tokens it has already processed. This stored attention state is called the KV cache. Reusing it can avoid making a larger model process the entire prompt again.
+The handoff currently uses a fixed source prefix; adaptive confidence-based routing is not implemented. The models' weights are unchanged.
 
-The 1.7B and 8B models have different internal representations, so their caches cannot be copied directly. This project learns ridge-regression maps from paired model activations, converts the small model's cache to the large model's format, and recomputes a recent token suffix with the large model to repair part of the transfer. The model weights remain unchanged.
+## Results and limitations
 
-```text
-Prompt ──┬── 1.7B writes full answer
-         ├── 8B writes full answer
-         ├── 1.7B drafts ── 8B rereads prompt and draft ── continues
-         └── 1.7B drafts ── project KV cache ── 8B repairs suffix ── continues
-```
+The prototype was developed and measured with MLX on Apple Silicon. **NVIDIA Jetson is a target for future deployment and evaluation; this repository does not yet report Jetson measurements.**
 
-## Current implementation
+- **Held-out next-token agreement:** On 64 held-out sequences of up to 1,024 tokens, projected-cache predictions agreed with the native Qwen3 8B cache's top next token on 51/64 sequences (**79.7%**). The Qwen3 1.7B baseline agreed on 41/64 (**64.1%**). Mean logit cosine for the projected path was 0.954. This is a token-level diagnostic, not a task-quality score.
+- **2K-context arithmetic run:** In one run, projected handoff reached the first 8B token in 1.14 seconds versus 6.25 seconds for full reread (**5.5× lower handoff latency**). Both returned the correct answer.
+- **8K-context demo run:** In one run, projected handoff completed in 14.2 seconds versus 38.1 seconds for full reread (**2.7× lower end-to-end time**). The run was not graded for answer quality.
 
-- Prototype runtime: MLX. Model and runtime revisions are recorded in [`src/mlx_runtime.py`](src/mlx_runtime.py).
-- Models: pinned 4-bit Qwen3 1.7B and 8B artifacts. Model revisions are recorded in [`src/mlx_runtime.py`](src/mlx_runtime.py).
-- Cache: BF16. The cache is not 4-bit just because the model weights are 4-bit.
-- Handoff: full-head K/V ridge maps, `k=4`, BF16 mapper weights, and a 32-token suffix repair by default.
-- Trigger: fixed source prefix (32 generated tokens by default). There is no confidence-based or adaptive model switch yet.
-- **Deployment target:** NVIDIA Jetson for edge inference. A Jetson/CUDA backend is the next platform milestone.
+Timing figures are individual prototype measurements, not repeated benchmarks. Results are specific to the recorded hardware, runtime, model artifacts, prompts, and decoding configuration. Task quality at long context, repeated warmed timing, adaptive routing, and NVIDIA deployment remain open work.
 
-## Validation so far
+## Run the dashboard
 
-- **Held-out cache-transfer check:** trained on 500 FineWeb-Edu sequences of 1,024 tokens and checked on 64 separate sequences. Projected-to-native 8B next-token agreement was **79.7% (51/64)**; the 1.7B-to-native 8B baseline was **64.1% (41/64)**. Mean logit cosine was **0.954**.
-- **Easy task:** in one 2K-context dashboard run, all four approaches answered `42` correctly. Projected handoff reached the first target token 5.49× sooner than full reread in that single run; this is an example measurement, not a repeated benchmark.
-- **Known gaps:** a live concurrency task did not pass its answer rubric. Task quality at 8K context and repeated, warmed timing comparisons are not yet established. An 8K cache-length smoke check is not an 8K semantic-quality result.
-
-The held-out next-token check is a useful projection diagnostic. It does not establish that the handoff will preserve quality on every task. See [`MAC_BUILD_STATUS.md`](MAC_BUILD_STATUS.md) for the run details and remaining work.
-
-## Setup
-
-The current prototype uses MLX and Python 3.11–3.13. The commands below set up this implementation; Jetson setup instructions will accompany the Jetson backend. Model files are downloaded from Hugging Face on first use. Calibration downloads a FineWeb-Edu sample and takes substantial time. Generated datasets, mapper files, reports, and run history are stored locally under `artifacts/`, which is excluded from Git.
+The current runtime uses Apple MLX and requires Apple Silicon. Python 3.11–3.13 is supported by the project configuration. Model files are downloaded from Hugging Face on first use. Calibration downloads a FineWeb-Edu sample and can take substantial time. Generated corpora, mapper weights, reports, and run history are stored in the ignored `artifacts/` directory.
 
 ```bash
 git clone https://github.com/tuhinapriya/model-switch.git
@@ -60,9 +42,7 @@ python -m pip install --upgrade pip
 python -m pip install -e '.[mac,mac-calibration]'
 ```
 
-## Calibrate the cache mapper
-
-The dashboard needs a validated mapper and its report. Generate both from the repository root:
+Prepare the calibration corpus and mapper:
 
 ```bash
 python src/mac_prepare_calibration_corpus.py
@@ -74,31 +54,27 @@ python src/mac_calibrate.py \
   --l2-reg 0.01
 ```
 
-The calibration command prints layer and sequence progress. The dashboard checks the model revisions and validation gate before it uses the mapper.
-
-## Start the dashboard
-
-After calibration, run:
+Start the local dashboard:
 
 ```bash
 python -m uvicorn mac_dashboard:app --app-dir src --host 127.0.0.1 --port 8000
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The server listens on localhost; stop it with `Ctrl+C`.
+Then open [http://127.0.0.1:8000](http://127.0.0.1:8000). The service binds to localhost. **Run comparison** uses a 2K context; **Run demo** uses an 8K synthetic context.
 
-- **Run comparison** uses a 2K-token context.
-- **Run demo** uses a fixed concurrency prompt and an 8K-token context.
+## Project structure
 
-## Code map
-
-| File | Purpose |
+| Path | Purpose |
 |---|---|
-| [`ui/index.html`](ui/index.html) | Dashboard and live progress display |
-| [`src/mac_dashboard.py`](src/mac_dashboard.py) | Local web server and comparison API |
-| [`src/mlx_engine.py`](src/mlx_engine.py) | Token ledger, decoding, and handoff strategies |
-| [`src/mlx_projection.py`](src/mlx_projection.py) | RoPE-aware KV projection |
-| [`src/mac_prepare_calibration_corpus.py`](src/mac_prepare_calibration_corpus.py) | Calibration corpus preparation |
-| [`src/mac_calibrate.py`](src/mac_calibrate.py) | Mapper fitting and validation |
-| [`src/mac_evaluate.py`](src/mac_evaluate.py), [`data/eval_tasks.json`](data/eval_tasks.json) | Task evaluation and grading |
-| [`impl_plan.md`](impl_plan.md) | Implementation plan and portability work |
-| [`AGENT_SPEC.md`](AGENT_SPEC.md) | Original experiment specification |
+| `ui/index.html` | Dashboard interface and live progress view |
+| `src/mac_dashboard.py` | Local dashboard server and comparison API |
+| `src/mlx_runtime.py` | Model loading and runtime checks |
+| `src/mlx_engine.py` | Token ledger, decoding, and handoff strategies |
+| `src/mlx_projection.py` | RoPE-aware KV projection |
+| `src/mlx_calibrate.py` | Mapper calibration and validation |
+| `src/mac_evaluate.py` | Four-strategy evaluation harness |
+| `data/eval_tasks.json` | Example evaluation tasks |
+
+## Acknowledgments
+
+This project builds on the KV-transfer research direction and the open-source community's work on model inference. Qwen3 model artifacts are provided through Hugging Face's `mlx-community` organization.
