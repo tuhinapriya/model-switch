@@ -2,8 +2,9 @@ name: Portable unit tests
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "portfolio/**"]
   pull_request:
+    branches: ["main", "portfolio/**"]
 
 jobs:
   pytest:
