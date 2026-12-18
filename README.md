@@ -1,8 +1,8 @@
-# Dynamic Inference Compute: Mid-Generation Model Switching
+# Faster 8B Continuations with 1.7B→8B KV Handoff
 
 **Demo:** KV Handoff Lab
 
-Can a larger language model continue generation from a smaller model's KV cache without recomputing the full context? This project explores that question with a prototype that transfers cache state between Qwen3 1.7B and Qwen3 8B.
+This prototype targets one outcome: reduce handoff latency when escalating from Qwen3 1.7B to Qwen3 8B mid-generation, without recomputing the full context. It transfers cache state between the model pair, then lets the 8B model continue generation.
 
 The project compares four inference strategies:
 
@@ -12,6 +12,14 @@ The project compares four inference strategies:
 | Large only | Qwen3 8B handles the prompt and generates the answer. |
 | Full-reread handoff | The small model generates a prefix; the large model rereads the prompt and prefix before continuing. |
 | Projected-cache handoff | The small model generates a prefix; its KV cache is projected into the larger model's representation, a short suffix is recomputed, and the larger model continues. |
+
+```mermaid
+flowchart LR
+    A[Qwen3 1.7B\nPrompt + Prefix] --> B[1.7B KV cache]
+    B --> C[Ridge + RoPE\nKV projection]
+    C --> D[Qwen3 8B\nSuffix recompute]
+    D --> E[8B continuation]
+```
 
 ## How cache transfer works
 
@@ -62,18 +70,13 @@ python -m uvicorn mac_dashboard:app --app-dir src --host 127.0.0.1 --port 8000
 
 Then open [http://127.0.0.1:8000](http://127.0.0.1:8000). The service binds to localhost. **Run comparison** uses a 2K context; **Run demo** uses an 8K synthetic context.
 
-## Project structure
+## Core files
 
-| Path | Purpose |
-|---|---|
-| `ui/index.html` | Dashboard interface and live progress view |
-| `src/mac_dashboard.py` | Local dashboard server and comparison API |
-| `src/mlx_runtime.py` | Model loading and runtime checks |
-| `src/mlx_engine.py` | Token ledger, decoding, and handoff strategies |
-| `src/mlx_projection.py` | RoPE-aware KV projection |
-| `src/mlx_calibrate.py` | Mapper calibration and validation |
-| `src/mac_evaluate.py` | Four-strategy evaluation harness |
-| `data/eval_tasks.json` | Example evaluation tasks |
+- `src/mlx_engine.py`: token ledger, branch execution, and handoff strategies.
+- `src/mlx_projection.py`: RoPE-aware KV projection.
+- `src/mac_calibrate.py`: ridge mapper calibration and validation.
+- `src/mac_evaluate.py`: four-strategy evaluation harness.
+- `src/mac_dashboard.py` + `ui/index.html`: local dashboard API and interface.
 
 ## Architecture and trade-offs
 
@@ -81,7 +84,7 @@ The implementation is intentionally split into three layers:
 
 1. **Runtime adapters (`mlx_runtime.py`, `mlx_engine.py`)**: handle model loading, cache IO, branch execution, and timing collection.
 2. **Projection/calibration (`mlx_projection.py`, `mlx_calibrate.py`)**: fit and apply RoPE-aware ridge maps from source KV states to target KV states.
-3. **Evaluation/UI (`mlx_eval_harness.py`, `mac_evaluate.py`, `mac_dashboard.py`)**: run four-strategy comparisons and expose results through a local dashboard.
+3. **Evaluation/UI (`mac_evaluate.py`, `mac_dashboard.py`)**: run four-strategy comparisons and expose results through a local dashboard.
 
 Key trade-offs:
 
