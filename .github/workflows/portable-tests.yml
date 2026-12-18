@@ -1,0 +1,38 @@
+name: Portable unit tests
+
+on:
+  push:
+    branches: ["main", "portfolio/**"]
+  pull_request:
+    branches: ["main", "portfolio/**"]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[test]'
+
+      - name: Run portable tests
+        run: |
+          pytest -q \
+            tests/test_boundary.py \
+            tests/test_calibrate.py \
+            tests/test_identity.py \
+            tests/test_mapper.py \
+            tests/test_rope.py \
+            tests/test_task_grader.py
