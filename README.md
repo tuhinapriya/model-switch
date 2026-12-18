@@ -75,6 +75,33 @@ Then open [http://127.0.0.1:8000](http://127.0.0.1:8000). The service binds to l
 | `src/mac_evaluate.py` | Four-strategy evaluation harness |
 | `data/eval_tasks.json` | Example evaluation tasks |
 
+## Architecture and trade-offs
+
+The implementation is intentionally split into three layers:
+
+1. **Runtime adapters (`mlx_runtime.py`, `mlx_engine.py`)**: handle model loading, cache IO, branch execution, and timing collection.
+2. **Projection/calibration (`mlx_projection.py`, `mlx_calibrate.py`)**: fit and apply RoPE-aware ridge maps from source KV states to target KV states.
+3. **Evaluation/UI (`mlx_eval_harness.py`, `mac_evaluate.py`, `mac_dashboard.py`)**: run four-strategy comparisons and expose results through a local dashboard.
+
+Key trade-offs:
+
+- **Speed vs robustness:** projected handoff recomputes a short suffix (`0/32/128`) to stabilize the target cache before continuation.
+- **Memory vs quality:** top-k source-layer selection defaults to `k=4` for Mac memory safety; larger `k` may improve fit but can exceed practical memory/time budgets.
+- **Repeatability vs throughput:** calibration uses streaming sufficient statistics and pinned model revisions; quality gates require held-out validation before mapper artifacts are accepted.
+
+## Reproducibility and validation
+
+- Python support is `3.11–3.13` (`pyproject.toml`).
+- Mapper artifacts include provenance metadata (`mapper_format_version=2`, model IDs/revisions, corpus hash, train/validation counts, projection validation flags).
+- Portable CPU-only unit tests (no MLX model download required) are exercised in GitHub Actions via `.github/workflows/portable-tests.yml`.
+
+Local portable test command:
+
+```bash
+python -m pip install -e '.[test]'
+pytest -q tests/test_boundary.py tests/test_calibrate.py tests/test_identity.py tests/test_mapper.py tests/test_rope.py tests/test_task_grader.py
+```
+
 ## Acknowledgments
 
 This project builds on the KV-transfer research direction and the open-source community's work on model inference. Qwen3 model artifacts are provided through Hugging Face's `mlx-community` organization.
